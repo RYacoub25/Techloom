@@ -69,6 +69,7 @@ function normalizeEgyptianPhone(value: string) {
     return `+20${localNumber.slice(1)}`;
 }
 
+
 export default function OnboardingForm({
     email,
     initialProfile,
@@ -127,6 +128,8 @@ export default function OnboardingForm({
 
     const [otp, setOtp] = useState("");
 
+    const [codeSent, setCodeSent] = useState(false);
+
     const [phoneVerified, setPhoneVerified] =
         useState(alreadyVerified);
 
@@ -134,6 +137,27 @@ export default function OnboardingForm({
         useState(false);
 
     const [error, setError] = useState("");
+
+    function sendFakeOtp() {
+        setError("");
+
+        let normalizedPhone: string;
+
+        try {
+            normalizedPhone = normalizeEgyptianPhone(phone);
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Invalid phone number."
+            );
+            return;
+        }
+
+        setPendingPhone(normalizedPhone);
+        setCodeSent(true);
+        setOtp("");
+    }
 
     async function saveStudentDetails(
         event: FormEvent<HTMLFormElement>
@@ -283,6 +307,45 @@ export default function OnboardingForm({
         }
 
         setPhoneVerified(true);
+        setPhone(pendingPhone);
+        setStep(3);
+    }
+
+    async function verifyFakeOtp() {
+        setError("");
+
+        if (otp !== "1234") {
+            setError("Incorrect verification code.");
+            return;
+        }
+
+        setLoading(true);
+
+        const {
+            data: { user },
+        } = await supabase.auth.getUser();
+
+        if (!user) {
+            setLoading(false);
+            router.push("/auth/login");
+            return;
+        }
+
+        const { error: updateError } = await supabase
+            .from("profiles")
+            .update({
+                phone: pendingPhone,
+                updated_at: new Date().toISOString(),
+            })
+            .eq("id", user.id);
+
+        setLoading(false);
+
+        if (updateError) {
+            setError(updateError.message);
+            return;
+        }
+
         setPhone(pendingPhone);
         setStep(3);
     }
@@ -527,7 +590,6 @@ export default function OnboardingForm({
 
                 {step === 2 && (
                     <div className="max-w-xl">
-
                         <p className="mb-3 text-sm font-semibold text-[#7A5CFF]">
                             STEP 2 OF 3
                         </p>
@@ -537,13 +599,27 @@ export default function OnboardingForm({
                         </h1>
 
                         <p className="mt-3 leading-7 text-white/50">
-                            We'll send a 6-digit code to your
-                            Egyptian mobile number.
+                            Add your Egyptian mobile number.
                         </p>
 
                         <div className="mt-10 rounded-3xl border border-white/10 bg-[#0b1020] p-7">
 
-                            {!pendingPhone ? (
+                            {/* DEVELOPMENT NOTICE */}
+
+                            <div className="mb-6 rounded-xl border border-[#C6FF00]/20 bg-[#C6FF00]/5 p-4">
+                                <p className="text-xs font-semibold uppercase tracking-wider text-[#C6FF00]">
+                                    Development mode
+                                </p>
+
+                                <p className="mt-1 text-sm text-white/50">
+                                    Use verification code{" "}
+                                    <span className="font-bold text-white">
+                                        1234
+                                    </span>
+                                </p>
+                            </div>
+
+                            {!codeSent ? (
                                 <>
                                     <label className="mb-2 block text-sm text-white/65">
                                         Mobile number
@@ -557,9 +633,7 @@ export default function OnboardingForm({
                                         <input
                                             value={phone}
                                             onChange={(e) =>
-                                                setPhone(
-                                                    e.target.value
-                                                )
+                                                setPhone(e.target.value)
                                             }
                                             placeholder="10 1234 5678"
                                             inputMode="tel"
@@ -569,13 +643,10 @@ export default function OnboardingForm({
 
                                     <button
                                         type="button"
-                                        onClick={sendPhoneCode}
-                                        disabled={loading}
-                                        className="mt-5 h-12 w-full rounded-xl bg-[#00E5FF] font-semibold text-[#050914] disabled:opacity-50"
+                                        onClick={sendFakeOtp}
+                                        className="mt-6 h-12 w-full rounded-xl bg-gradient-to-r from-[#00E5FF] to-[#7A5CFF] font-semibold text-[#050914]"
                                     >
-                                        {loading
-                                            ? "Sending..."
-                                            : "Send verification code"}
+                                        Send verification code
                                     </button>
                                 </>
                             ) : (
@@ -598,20 +669,20 @@ export default function OnboardingForm({
                                             setOtp(
                                                 e.target.value
                                                     .replace(/\D/g, "")
-                                                    .slice(0, 6)
+                                                    .slice(0, 4)
                                             )
                                         }
                                         inputMode="numeric"
-                                        maxLength={6}
-                                        placeholder="000000"
+                                        maxLength={4}
+                                        placeholder="0000"
                                         className="h-14 w-full rounded-xl border border-white/10 bg-[#050914] px-4 text-center text-2xl tracking-[0.5em] outline-none focus:border-[#7A5CFF]"
                                     />
 
                                     <button
                                         type="button"
-                                        onClick={verifyPhone}
+                                        onClick={verifyFakeOtp}
                                         disabled={loading}
-                                        className="mt-5 h-12 w-full rounded-xl bg-gradient-to-r from-[#00E5FF] to-[#7A5CFF] font-semibold text-[#050914] disabled:opacity-50"
+                                        className="mt-5 h-12 w-full rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] font-semibold text-[#050914] disabled:opacity-50"
                                     >
                                         {loading
                                             ? "Verifying..."
@@ -621,8 +692,9 @@ export default function OnboardingForm({
                                     <button
                                         type="button"
                                         onClick={() => {
-                                            setPendingPhone("");
+                                            setCodeSent(false);
                                             setOtp("");
+                                            setPendingPhone("");
                                             setError("");
                                         }}
                                         className="mt-4 w-full text-sm text-white/40 hover:text-white"
@@ -638,8 +710,17 @@ export default function OnboardingForm({
                                 </div>
                             )}
 
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setError("");
+                                    setStep(1);
+                                }}
+                                className="mt-5 w-full text-sm text-white/40 hover:text-white"
+                            >
+                                Back
+                            </button>
                         </div>
-
                     </div>
                 )}
 
