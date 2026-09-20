@@ -33,13 +33,45 @@ export function LoginForm({
     setError(null);
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
-      if (error) throw error;
-      // Update this route to redirect to an authenticated route. The user already has an active session.
-      router.push("/protected");
+
+      if (error) {
+        setError(error.message);
+        setIsLoading(false);
+        return;
+      }
+
+      if (!data.user) {
+        setError("Could not sign in.");
+        setIsLoading(false);
+        return;
+      }
+
+      // Check whether this student finished onboarding
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("onboarding_completed")
+        .eq("id", data.user.id)
+        .single();
+
+      setIsLoading(false);
+
+      if (profileError) {
+        setError(profileError.message);
+        return;
+      }
+
+      // Send student to the correct page
+      if (profile?.onboarding_completed) {
+        router.push("/programming");
+      } else {
+        router.push("/auth/onboarding");
+      }
+
+      router.refresh();
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred");
     } finally {
