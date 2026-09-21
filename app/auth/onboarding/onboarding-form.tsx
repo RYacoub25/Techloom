@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { TechloomLogo } from "@/components/techloom-logo";
 
 type Profile = {
     full_name: string | null;
@@ -377,9 +378,7 @@ export default function OnboardingForm({
                 {/* HEADER */}
 
                 <div className="mb-10">
-                    <div className="font-bold tracking-[0.32em] text-[#C6FF00]">
-                        TECHLOOM
-                    </div>
+                    <TechloomLogo />
 
                     <p className="mt-2 text-sm tracking-[0.15em] text-white/35">
                         WHERE TECH MEETS CREATIVITY.
@@ -773,7 +772,8 @@ export default function OnboardingForm({
                         <button
                             onClick={finishOnboarding}
                             disabled={
-                                loading || !phoneVerified
+                                loading || !pendingPhone
+                                // Change this when phone verification is implemented
                             }
                             className="mt-8 h-12 w-full rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] font-semibold text-[#050914] disabled:opacity-50"
                         >

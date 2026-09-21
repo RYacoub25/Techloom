@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { TechloomLogo } from "@/components/techloom-logo";
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -80,9 +81,7 @@ export default function SignUpPage() {
       <main className="min-h-screen bg-[#050914] text-white">
         <div className="mx-auto flex min-h-screen max-w-xl items-center px-6">
           <div className="w-full rounded-3xl border border-white/10 bg-[#0b1020] p-8 shadow-2xl">
-            <div className="mb-6 text-sm font-semibold tracking-[0.3em] text-[#C6FF00]">
-              TECHLOOM
-            </div>
+            <TechloomLogo />
 
             <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#00E5FF]/10 text-3xl">
               ✉
@@ -130,9 +129,7 @@ export default function SignUpPage() {
           <div className="absolute right-0 top-20 h-96 w-96 rounded-full bg-[#7A5CFF]/10 blur-[130px]" />
 
           <div className="relative">
-            <div className="text-lg font-bold tracking-[0.35em] text-[#C6FF00]">
-              TECHLOOM
-            </div>
+            <TechloomLogo />
 
             <div className="mt-2 text-sm tracking-[0.2em] text-white/40">
               WHERE TECH MEETS CREATIVITY.
@@ -172,9 +169,7 @@ export default function SignUpPage() {
           <div className="w-full max-w-md">
 
             <div className="mb-10 lg:hidden">
-              <div className="font-bold tracking-[0.3em] text-[#C6FF00]">
-                TECHLOOM
-              </div>
+              <TechloomLogo />
             </div>
 
             <div className="mb-8">
