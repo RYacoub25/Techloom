@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { TechloomLogo } from "@/components/techloom-logo";
 import { LogoutButton } from "@/components/logout-button";
 import HomeworkSection from "./homework-section";
+import LessonVideo from "./lesson-video";
+import { createMuxVideoTokens } from "@/lib/mux-playback";
 
 export const instant = false;
 
@@ -80,6 +82,7 @@ export default async function LessonPage({
     if (lessonError || !lesson) {
         notFound();
     }
+
     // -----------------------------------------------------
     // HOMEWORK
     // -----------------------------------------------------
@@ -271,17 +274,47 @@ export default async function LessonPage({
     // 6. FETCH PRIVATE LESSON CONTENT
     // -----------------------------------------------------
 
-    const { data: lessonContent } =
-        await supabase
-            .from("lesson_content")
-            .select(`
-        video_asset_id,
-        content,
-        attachment_path
-      `)
-            .eq("lesson_id", lesson.id)
-            .maybeSingle();
+    const {
+        data: lessonContent,
+    } = await supabase
+        .from("lesson_content")
+        .select(`
+    content,
+    attachment_path,
+    video_provider,
+    video_asset_id,
+    video_playback_id
+  `)
+        .eq(
+            "lesson_id",
+            lesson.id
+        )
+        .maybeSingle();
 
+    let videoTokens: {
+        playback: string;
+        thumbnail: string;
+        storyboard: string;
+    } | null = null;
+
+
+    if (
+        lessonContent?.video_provider ===
+        "mux" &&
+        lessonContent.video_playback_id
+    ) {
+        try {
+            videoTokens =
+                await createMuxVideoTokens(
+                    lessonContent.video_playback_id
+                );
+        } catch (error) {
+            console.error(
+                "Could not create Mux playback tokens:",
+                error
+            );
+        }
+    }
     // -----------------------------------------------------
     // 7. RENDER LESSON
     // -----------------------------------------------------
@@ -389,33 +422,55 @@ export default async function LessonPage({
                 {/* VIDEO */}
 
                 <section>
-                    <div className="aspect-video overflow-hidden rounded-3xl border border-white/10 bg-[#0b1020]">
 
-                        {lessonContent?.video_asset_id ? (
-                            <div className="flex h-full items-center justify-center">
-                                <p className="text-white/40">
-                                    Video player will connect here.
-                                </p>
-                            </div>
-                        ) : (
-                            <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+                    <div className="mb-5">
 
-                                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#00E5FF]/10 text-2xl">
-                                    ▶
-                                </div>
+                        <p className="text-sm font-semibold tracking-[0.2em] text-[#00E5FF]">
+                            VIDEO LESSON
+                        </p>
 
-                                <p className="mt-5 font-medium">
-                                    Lesson video
-                                </p>
-
-                                <p className="mt-2 text-sm text-white/35">
-                                    Hakim hasn't uploaded the video yet.
-                                </p>
-
-                            </div>
-                        )}
+                        <h2 className="mt-2 text-2xl font-semibold">
+                            Watch the lesson
+                        </h2>
 
                     </div>
+
+
+                    {lessonContent?.video_playback_id &&
+                        videoTokens ? (
+
+                        <LessonVideo
+                            playbackId={
+                                lessonContent.video_playback_id
+                            }
+                            tokens={
+                                videoTokens
+                            }
+                            title={
+                                lesson.title
+                            }
+                        />
+
+                    ) : (
+
+                        <div className="flex aspect-video items-center justify-center rounded-[28px] border border-dashed border-white/10 bg-[#0b1020]">
+
+                            <div className="text-center">
+
+                                <p className="font-medium">
+                                    Video coming soon
+                                </p>
+
+                                <p className="mt-2 text-sm text-white/30">
+                                    This lesson doesn't have a video yet.
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                    )}
+
                 </section>
 
                 {/* LESSON BODY */}
