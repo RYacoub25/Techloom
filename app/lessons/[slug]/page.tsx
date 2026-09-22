@@ -126,7 +126,7 @@ export default async function LessonPage({
       id,
       homework_id,
       status,
-      score,
+      score
     `)
             .eq("student_id", user.id)
             .in("homework_id", homeworkIds);
