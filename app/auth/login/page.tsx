@@ -19,9 +19,13 @@ export default async function LoginPage() {
   // Already logged in: determine where they belong
   const { data: profile } = await supabase
     .from("profiles")
-    .select("onboarding_completed")
+    .select("role, onboarding_completed")
     .eq("id", user.id)
     .single();
+
+  if (profile?.role === "admin") {
+    redirect("/admin");
+  }
 
   if (profile?.onboarding_completed) {
     redirect("/programming");

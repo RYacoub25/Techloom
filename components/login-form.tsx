@@ -47,7 +47,7 @@ export function LoginForm() {
     const { data: profile, error: profileError } =
       await supabase
         .from("profiles")
-        .select("onboarding_completed")
+        .select("role,onboarding_completed")
         .eq("id", data.user.id)
         .single();
 
@@ -59,7 +59,9 @@ export function LoginForm() {
     }
 
     // 3. Redirect correctly
-    if (profile?.onboarding_completed) {
+    if (profile?.role === "admin") {
+      router.push("/admin");
+    } else if (profile?.onboarding_completed) {
       router.push("/programming");
     } else {
       router.push("/auth/onboarding");
