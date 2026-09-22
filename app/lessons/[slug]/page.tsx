@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { TechloomLogo } from "@/components/techloom-logo";
 import { LogoutButton } from "@/components/logout-button";
+import HomeworkSection from "./homework-section";
 
 export const instant = false;
 
@@ -79,7 +80,59 @@ export default async function LessonPage({
     if (lessonError || !lesson) {
         notFound();
     }
+    // -----------------------------------------------------
+    // HOMEWORK
+    // -----------------------------------------------------
 
+    const { data: homeworks } = await supabase
+        .from("homeworks")
+        .select(`
+    id,
+    title,
+    instructions,
+    homework_type,
+    max_score,
+    due_at
+  `)
+        .eq("lesson_id", lesson.id)
+        .eq("is_published", true)
+        .order("created_at", {
+            ascending: true,
+        });
+
+    const homeworkList = homeworks ?? [];
+
+    const homeworkIds = homeworkList.map(
+        (homework) => homework.id
+    );
+
+    let submissions: {
+        id: string;
+        homework_id: string;
+        status:
+        | "in_progress"
+        | "submitted"
+        | "graded";
+        score: number | null;
+    }[] = [];
+
+    if (
+        profile.role !== "admin" &&
+        homeworkIds.length > 0
+    ) {
+        const { data } = await supabase
+            .from("homework_submissions")
+            .select(`
+      id,
+      homework_id,
+      status,
+      score,
+    `)
+            .eq("student_id", user.id)
+            .in("homework_id", homeworkIds);
+
+        submissions = data ?? [];
+    }
     // -----------------------------------------------------
     // 4. CHECK ACCESS
     // -----------------------------------------------------
@@ -445,24 +498,42 @@ export default async function LessonPage({
                         </div>
 
                         {/* HOMEWORK PLACEHOLDER */}
+                        <section className="mt-10">
+                            <div className="mb-6">
+                                <p className="text-sm font-semibold tracking-[0.2em] text-[#7A5CFF]">
+                                    HOMEWORK
+                                </p>
 
-                        <div className="rounded-3xl border border-[#7A5CFF]/20 bg-[#7A5CFF]/5 p-6">
+                                <h2 className="mt-2 text-2xl font-semibold">
+                                    Practice this lesson
+                                </h2>
+                            </div>
 
-                            <p className="text-sm font-semibold text-[#A99AFF]">
-                                HOMEWORK
-                            </p>
+                            {isAdmin ? (
+                                <div className="rounded-3xl border border-white/10 bg-[#0b1020] p-7">
+                                    <p className="font-medium">
+                                        You're previewing as an admin.
+                                    </p>
 
-                            <h3 className="mt-3 text-lg font-semibold">
-                                Practice what you learned.
-                            </h3>
+                                    <p className="mt-2 text-sm text-white/35">
+                                        Student homework submissions aren't available in admin preview mode.
+                                    </p>
 
-                            <p className="mt-2 text-sm leading-6 text-white/40">
-                                Homework submission will be added in
-                                milestone #5.
-                            </p>
-
-                        </div>
-
+                                    <Link
+                                        href={`/admin/lessons/${lesson.id}/homework`}
+                                        className="mt-5 inline-flex rounded-xl border border-[#7A5CFF]/20 bg-[#7A5CFF]/5 px-5 py-3 text-sm font-medium text-[#A99AFF]"
+                                    >
+                                        Manage Homework →
+                                    </Link>
+                                </div>
+                            ) : (
+                                <HomeworkSection
+                                    lessonSlug={lesson.slug}
+                                    homeworks={homeworkList}
+                                    submissions={submissions}
+                                />
+                            )}
+                        </section>
                     </aside>
 
                 </section>

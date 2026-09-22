@@ -81,7 +81,12 @@ export function LessonActions({
                 >
                     Edit
                 </Link>
-
+                <Link
+                    href={`/admin/lessons/${lessonId}/homework`}
+                    className="rounded-xl border border-[#7A5CFF]/20 bg-[#7A5CFF]/5 px-4 py-2 text-sm font-medium text-[#A99AFF]"
+                >
+                    Homework
+                </Link>
                 <button
                     type="button"
                     onClick={togglePublished}
