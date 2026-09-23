@@ -7,6 +7,7 @@ type Homework = {
     instructions: string | null;
     max_score: number;
     due_at: string | null;
+    description: string | null;
 };
 
 type Submission = {
@@ -82,8 +83,7 @@ export default function HomeworkSection({
                             title:
                                 homework.title,
 
-                            description:
-                                homework.description,
+                            description: null,
 
                             maxScore:
                                 homework.max_score,

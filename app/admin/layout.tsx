@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { TechloomLogo } from "@/components/techloom-logo";
+import TechloomLogo from "@/components/techloom-logo";
 import { LogoutButton } from "@/components/logout-button";
 import AdminHeader from "@/components/admin-header";
 

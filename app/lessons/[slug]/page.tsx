@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { TechloomLogo } from "@/components/techloom-logo";
+import TechloomLogo from "@/components/techloom-logo";
 import { LogoutButton } from "@/components/logout-button";
 import HomeworkSection from "./homework-section";
 import LessonVideo from "./lesson-video";
@@ -96,6 +96,7 @@ export default async function LessonPage({
     id,
     title,
     instructions,
+    description,
     homework_type,
     max_score,
     due_at
