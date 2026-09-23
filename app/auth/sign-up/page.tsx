@@ -4,7 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { TechloomLogo } from "@/components/techloom-logo";
+import TechloomLogo from "@/components/techloom-logo";
 
 export default function SignUpPage() {
   const router = useRouter();

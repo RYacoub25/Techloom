@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { TechloomLogo } from "@/components/techloom-logo";
 import { LogoutButton } from "@/components/logout-button";
+import NotificationBell from "@/components/notification-bell";
+import StudentHeader from "@/components/student-header";
 
 export const instant = false;
 
@@ -171,25 +173,7 @@ export default async function ProgrammingPage() {
 
             <div className="relative mx-auto max-w-7xl px-6 pb-24">
 
-                {/* NAV */}
-
-                <header className="flex h-24 items-center justify-between border-b border-white/10">
-                    <TechloomLogo />
-
-                    <div className="flex items-center gap-4">
-                        {isAdmin && (
-                            <Link
-                                href="/admin"
-                                className="hidden rounded-xl border border-[#C6FF00]/20 bg-[#C6FF00]/5 px-4 py-2 text-sm font-medium text-[#C6FF00] sm:block"
-                            >
-                                ← Admin Dashboard
-                            </Link>
-                        )}
-
-                        <LogoutButton />
-                    </div>
-                </header>
-
+                <StudentHeader />
                 {/* HERO */}
 
                 <section className="py-16">

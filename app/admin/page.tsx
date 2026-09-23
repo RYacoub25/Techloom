@@ -113,39 +113,6 @@ export default async function AdminPage() {
     return (
         <main className="mx-auto max-w-7xl px-6 py-14">
 
-            {/* HEADING */}
-
-            <section className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                    <p className="text-sm font-semibold tracking-[0.2em] text-[#00E5FF]">
-                        ADMIN DASHBOARD
-                    </p>
-
-                    <h1 className="mt-3 text-4xl font-semibold sm:text-5xl">
-                        Welcome back, {firstName}.
-                    </h1>
-
-                    <p className="mt-3 text-white/40">
-                        Manage Techloom's Programming course.
-                    </p>
-                </div>
-
-                <div className="flex flex-col gap-3 sm:flex-row">
-                    <Link
-                        href="/programming"
-                        className="flex h-12 items-center justify-center rounded-xl border border-[#00E5FF]/20 bg-[#00E5FF]/5 px-6 font-medium text-[#00E5FF] transition hover:bg-[#00E5FF]/10"
-                    >
-                        Preview Student View →
-                    </Link>
-
-                    <Link
-                        href="/admin/lessons/new"
-                        className="flex h-12 items-center justify-center rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] px-6 font-semibold text-[#050914] transition hover:opacity-90"
-                    >
-                        + Add Lesson
-                    </Link>
-                </div>
-            </section>
 
             {/* STATS */}
 
@@ -242,6 +209,33 @@ export default async function AdminPage() {
                         <p className="mt-5 text-sm font-medium text-[#A99AFF]">
                             Payments & Access →
                         </p>
+                    </Link>
+                    <Link
+                        href="/admin/grading"
+                        className="group rounded-3xl border border-white/10 bg-[#0b1020] p-6 transition hover:border-[#7A5CFF]/30 hover:bg-[#7A5CFF]/5"
+                    >
+                        <div className="flex items-start justify-between gap-4">
+
+                            <div>
+                                <p className="text-xs font-semibold tracking-[0.18em] text-[#7A5CFF]">
+                                    GRADING
+                                </p>
+
+                                <h3 className="mt-3 text-lg font-semibold">
+                                    Grade homework
+                                </h3>
+
+                                <p className="mt-2 text-sm leading-6 text-white/35">
+                                    Review student submissions,
+                                    give feedback and publish grades.
+                                </p>
+                            </div>
+
+                            <span className="text-xl text-[#A99AFF] transition group-hover:translate-x-1">
+                                →
+                            </span>
+
+                        </div>
                     </Link>
                 </div>
             </section>

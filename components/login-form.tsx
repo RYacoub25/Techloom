@@ -4,7 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { TechloomLogo } from "./techloom-logo";
+import TechloomLogo from "./techloom-logo";
 
 export function LoginForm() {
   const router = useRouter();
@@ -184,21 +184,19 @@ export function LoginForm() {
 
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <label
-                    htmlFor="password"
-                    className="text-sm text-white/70"
-                  >
+
+                  <label className="text-sm font-medium text-white/55">
                     Password
                   </label>
 
                   <Link
                     href="/auth/forgot-password"
-                    className="text-xs text-white/40 transition hover:text-[#00E5FF]"
+                    className="text-xs font-medium text-[#00E5FF] transition hover:text-[#C6FF00]"
                   >
                     Forgot password?
                   </Link>
-                </div>
 
+                </div>
                 <input
                   id="password"
                   type="password"

@@ -5,10 +5,14 @@ import {
 } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
-import { TechloomLogo } from "@/components/techloom-logo";
+import TechloomLogo from "@/components/techloom-logo";
 import { LogoutButton } from "@/components/logout-button";
 
 import QuizPlayer from "./quiz-player";
+import GradedHomeworkReview, {
+    type GradedHomeworkData,
+} from "./graded-homework-review";
+
 
 export const instant = false;
 
@@ -232,45 +236,107 @@ export default async function HomeworkPage({
             .maybeSingle();
 
 
+    let gradedReview:
+        | GradedHomeworkData
+        | null = null;
+
+
     let answers: {
         id: string;
         question_id: string;
-        answer_text: string | null;
+
+        answer_text:
+        | string
+        | null;
+
         selected_option_id:
         | string
         | null;
+
         boolean_answer:
         | boolean
         | null;
-        file_path: string | null;
+
+        file_path:
+        | string
+        | null;
+
         awarded_points:
         | number
         | null;
-        feedback: string | null;
+
+        feedback:
+        | string
+        | null;
     }[] = [];
 
 
-    if (submission) {
+    // =====================================================
+    // GRADED RESULT
+    // =====================================================
+
+    if (
+        submission?.status ===
+        "graded"
+    ) {
+
+        const {
+            data,
+            error:
+            gradedReviewError,
+        } = await supabase.rpc(
+            "get_student_graded_homework",
+            {
+                p_submission_id:
+                    submission.id,
+            }
+        );
+
+
+        if (gradedReviewError) {
+            console.error(
+                "Could not load graded homework:",
+                gradedReviewError
+            );
+        }
+
+
+        if (data) {
+            gradedReview =
+                data as unknown as GradedHomeworkData;
+        }
+
+
+        // =====================================================
+        // ACTIVE SUBMISSION
+        // =====================================================
+
+    } else if (submission) {
+
         const { data } =
             await supabase
                 .from("homework_answers")
                 .select(`
-          id,
-          question_id,
-          answer_text,
-          selected_option_id,
-          boolean_answer,
-          file_path,
-          awarded_points,
-          feedback
-        `)
+        id,
+        question_id,
+        answer_text,
+        selected_option_id,
+        boolean_answer,
+        file_path,
+        awarded_points,
+        feedback
+      `)
                 .eq(
                     "submission_id",
                     submission.id
                 );
 
-        answers = data ?? [];
+
+        answers =
+            data ?? [];
+
     }
+
 
 
     return (
@@ -348,22 +414,43 @@ export default async function HomeworkPage({
                 </section>
 
 
-                <QuizPlayer
-                    homeworkId={homework.id}
-                    maxScore={
-                        homework.max_score
-                    }
-                    questions={
-                        questionList
-                    }
-                    options={options}
-                    initialSubmission={
-                        submission
-                    }
-                    initialAnswers={
-                        answers
-                    }
-                />
+                {gradedReview ? (
+
+                    <GradedHomeworkReview
+                        data={
+                            gradedReview
+                        }
+                    />
+
+                ) : (
+
+                    <QuizPlayer
+                        homeworkId={
+                            homework.id
+                        }
+
+                        maxScore={
+                            homework.max_score
+                        }
+
+                        questions={
+                            questionList
+                        }
+
+                        options={
+                            options
+                        }
+
+                        initialSubmission={
+                            submission
+                        }
+
+                        initialAnswers={
+                            answers
+                        }
+                    />
+
+                )}
 
             </div>
         </main>

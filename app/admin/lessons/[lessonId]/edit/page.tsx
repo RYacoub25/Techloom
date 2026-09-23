@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import LessonForm from "../../lesson-form";
+import LessonVideoManager from "./lesson-video-manager";
 
 export const instant = false;
 
@@ -34,7 +35,18 @@ export default async function EditLessonPage({
         console.error("Could not load lesson:", error);
         notFound();
     }
-
+    const { data: lessonContent } =
+        await supabase
+            .from("lesson_content")
+            .select(`
+      video_asset_id,
+      video_playback_id
+    `)
+            .eq(
+                "lesson_id",
+                lessonId
+            )
+            .maybeSingle();
     return (
         <main className="mx-auto max-w-4xl px-6 py-14">
             <p className="text-sm font-semibold tracking-[0.2em] text-[#00E5FF]">
@@ -53,6 +65,19 @@ export default async function EditLessonPage({
                 courseId={lesson.course_id}
                 lesson={lesson}
             />
+            <div className="mt-10">
+                <LessonVideoManager
+                    lessonId={lessonId}
+                    currentAssetId={
+                        lessonContent?.video_asset_id ??
+                        null
+                    }
+                    currentPlaybackId={
+                        lessonContent?.video_playback_id ??
+                        null
+                    }
+                />
+            </div>
         </main>
     );
 }

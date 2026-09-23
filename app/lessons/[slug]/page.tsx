@@ -6,6 +6,9 @@ import { LogoutButton } from "@/components/logout-button";
 import HomeworkSection from "./homework-section";
 import LessonVideo from "./lesson-video";
 import { createMuxVideoTokens } from "@/lib/mux-playback";
+import NotificationBell from "@/components/notification-bell";
+import StudentHeader from "@/components/student-header";
+
 
 export const instant = false;
 
@@ -172,23 +175,7 @@ export default async function LessonPage({
             <main className="min-h-screen bg-[#050914] text-white">
                 <div className="mx-auto max-w-6xl px-6">
 
-                    {/* NAVBAR */}
-
-                    <header className="flex h-24 items-center justify-between border-b border-white/10">
-                        <TechloomLogo />
-
-                        <div className="flex items-center gap-4">
-                            <Link
-                                href="/programming"
-                                className="hidden text-sm text-white/40 transition hover:text-[#00E5FF] sm:block"
-                            >
-                                ← Course
-                            </Link>
-
-                            <LogoutButton />
-                        </div>
-                    </header>
-
+                    <StudentHeader />
                     {/* LOCKED */}
 
                     <section className="mx-auto flex min-h-[70vh] max-w-2xl flex-col items-center justify-center text-center">
@@ -330,36 +317,7 @@ export default async function LessonPage({
 
             <div className="relative mx-auto max-w-7xl px-6 pb-20">
 
-                {/* NAV */}
-
-                <header className="flex h-24 items-center justify-between border-b border-white/10">
-
-                    <TechloomLogo />
-
-                    <div className="flex items-center gap-4">
-
-                        {isAdmin && (
-                            <Link
-                                href="/admin"
-                                className="hidden rounded-xl border border-[#C6FF00]/20 bg-[#C6FF00]/5 px-4 py-2 text-sm font-medium text-[#C6FF00] sm:block"
-                            >
-                                ← Admin
-                            </Link>
-                        )}
-
-                        <Link
-                            href="/programming"
-                            className="hidden text-sm text-white/40 transition hover:text-[#00E5FF] sm:block"
-                        >
-                            Curriculum
-                        </Link>
-
-                        <LogoutButton />
-
-                    </div>
-
-                </header>
-
+                <StudentHeader />
                 {/* LESSON HEADER */}
 
                 <section className="py-14">

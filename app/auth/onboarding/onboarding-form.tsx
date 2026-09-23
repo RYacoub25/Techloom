@@ -3,7 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { TechloomLogo } from "@/components/techloom-logo";
+import TechloomLogo from "@/components/techloom-logo";
 
 type Profile = {
     full_name: string | null;
