@@ -62,7 +62,7 @@ export function LoginForm() {
     if (profile?.role === "admin") {
       router.push("/admin");
     } else if (profile?.onboarding_completed) {
-      router.push("/programming");
+      router.push("/dashboard");
     } else {
       router.push("/auth/onboarding");
     }

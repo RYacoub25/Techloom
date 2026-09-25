@@ -6,6 +6,9 @@
     "start": "next start",
     "lint": "eslint ."
   },
+  "engines": {
+    "node": "22.x"
+  },
   "dependencies": {
     "@mux/mux-node": "^15.2.0",
     "@mux/mux-player-react": "^3.13.4",

@@ -367,7 +367,7 @@ export default function OnboardingForm({
             return;
         }
 
-        router.push("/programming");
+        router.push("/dashboard");
         router.refresh();
     }
 

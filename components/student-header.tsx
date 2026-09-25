@@ -18,7 +18,7 @@ export default function StudentHeader() {
         ========================================= */}
 
                 <TechloomLogo
-                    href="/"
+                    href="/dashboard"
                     className="shrink-0"
                 />
 

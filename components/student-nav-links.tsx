@@ -11,6 +11,10 @@ export default function StudentNavLinks() {
 
     const links = [
         {
+            label: "Home",
+            href: "/dashboard",
+        },
+        {
             label: "Programming",
             href: "/programming",
         },
@@ -18,6 +22,10 @@ export default function StudentNavLinks() {
             label: "My Profile",
             href: "/profile",
         },
+        {
+            label: "Quizzes",
+            href: "/quizzes",
+        }
     ];
 
 
@@ -25,17 +33,17 @@ export default function StudentNavLinks() {
         <nav className="hidden items-center gap-1 md:flex">
 
             {links.map((link) => {
-
                 const active =
-                    link.href === "/programming"
-                        ? pathname === "/programming" ||
-                        pathname.startsWith(
-                            "/lessons/"
-                        )
-                        : pathname.startsWith(
-                            link.href
-                        );
+                    link.href === "/dashboard"
+                        ? pathname === "/dashboard"
 
+                        : link.href === "/programming"
+                            ? pathname === "/programming" ||
+                            pathname.startsWith("/lessons/")
+
+                            : pathname.startsWith(
+                                link.href
+                            );
 
                 return (
                     <Link

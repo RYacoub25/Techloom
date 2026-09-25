@@ -1,0 +1,821 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+
+import { createClient } from "@/lib/supabase/server";
+import StudentHeader from "@/components/student-header";
+
+
+export const instant = false;
+
+
+type ProgressRow = {
+    lesson_id: string;
+    progress_percent: number;
+    last_position_seconds: number;
+    last_opened_at: string | null;
+    completed_at: string | null;
+};
+
+
+type LessonRow = {
+    id: string;
+    title: string;
+    description: string | null;
+    slug: string;
+    unit_number: number | null;
+    lesson_number: number | null;
+};
+
+
+export default async function DashboardPage() {
+    const supabase =
+        await createClient();
+
+
+    // =====================================================
+    // AUTH
+    // =====================================================
+
+    const {
+        data: { user },
+    } = await supabase.auth.getUser();
+
+
+    if (!user) {
+        redirect("/auth/login");
+    }
+
+
+    const {
+        data: profile,
+    } = await supabase
+        .from("profiles")
+        .select(`
+      full_name,
+      role,
+      onboarding_completed
+    `)
+        .eq("id", user.id)
+        .single();
+
+
+    if (!profile) {
+        redirect("/auth/login");
+    }
+
+
+    if (profile.role === "admin") {
+        redirect("/admin");
+    }
+
+
+    if (!profile.onboarding_completed) {
+        redirect("/auth/onboarding");
+    }
+
+
+    // =====================================================
+    // TOTAL LESSONS
+    // =====================================================
+
+    const {
+        count: totalLessons,
+    } = await supabase
+        .from("lessons")
+        .select("id", {
+            count: "exact",
+            head: true,
+        })
+        .eq("is_published", true);
+
+
+    // =====================================================
+    // COMPLETED LESSONS
+    // =====================================================
+
+    const {
+        count: completedLessons,
+    } = await supabase
+        .from("lesson_progress")
+        .select("id", {
+            count: "exact",
+            head: true,
+        })
+        .eq(
+            "student_id",
+            user.id
+        )
+        .not(
+            "completed_at",
+            "is",
+            null
+        );
+
+
+    // =====================================================
+    // RECENT PROGRESS
+    // =====================================================
+
+    const {
+        data: progressRows,
+    } = await supabase
+        .from("lesson_progress")
+        .select(`
+      lesson_id,
+      progress_percent,
+      last_position_seconds,
+      last_opened_at,
+      completed_at
+    `)
+        .eq(
+            "student_id",
+            user.id
+        )
+        .order(
+            "last_opened_at",
+            {
+                ascending: false,
+            }
+        )
+        .limit(10);
+
+
+    const progress =
+        (progressRows ?? []) as ProgressRow[];
+
+
+    const lessonIds =
+        progress.map(
+            (item) => item.lesson_id
+        );
+
+
+    let lessons: LessonRow[] = [];
+
+
+    if (lessonIds.length > 0) {
+
+        const {
+            data,
+        } = await supabase
+            .from("lessons")
+            .select(`
+        id,
+        title,
+        description,
+        slug,
+        unit_number,
+        lesson_number
+      `)
+            .in(
+                "id",
+                lessonIds
+            );
+
+
+        lessons =
+            (data ?? []) as LessonRow[];
+
+    }
+
+
+    const lessonMap =
+        new Map(
+            lessons.map(
+                (lesson) => [
+                    lesson.id,
+                    lesson,
+                ]
+            )
+        );
+
+
+    // Most recently opened incomplete lesson
+    const continueProgress =
+        progress.find(
+            (item) =>
+                !item.completed_at &&
+                item.progress_percent < 100
+        ) ?? null;
+
+
+    const continueLesson =
+        continueProgress
+            ? lessonMap.get(
+                continueProgress.lesson_id
+            ) ?? null
+            : null;
+
+
+    // =====================================================
+    // HOMEWORK SUBMISSIONS
+    // =====================================================
+
+    const {
+        data: submissionRows,
+    } = await supabase
+        .from("homework_submissions")
+        .select(`
+      id,
+      homework_id,
+      status,
+      score,
+      submitted_at,
+      updated_at
+    `)
+        .eq(
+            "student_id",
+            user.id
+        )
+        .order(
+            "updated_at",
+            {
+                ascending: false,
+            }
+        )
+        .limit(4);
+
+
+    const submissions =
+        submissionRows ?? [];
+
+
+    const homeworkIds =
+        submissions.map(
+            (item) =>
+                item.homework_id
+        );
+
+
+    let homeworkMap =
+        new Map<
+            string,
+            {
+                id: string;
+                title: string;
+                max_score: number;
+                lesson_id: string;
+            }
+        >();
+
+
+    if (homeworkIds.length > 0) {
+
+        const {
+            data: homeworks,
+        } = await supabase
+            .from("homeworks")
+            .select(`
+        id,
+        title,
+        max_score,
+        lesson_id
+      `)
+            .in(
+                "id",
+                homeworkIds
+            );
+
+        const homeworkLessonIds =
+            (homeworks ?? []).map(
+                (homework) =>
+                    homework.lesson_id
+            );
+
+
+        const missingLessonIds =
+            homeworkLessonIds.filter(
+                (id) =>
+                    !lessonMap.has(id)
+            );
+
+
+        if (missingLessonIds.length > 0) {
+
+            const {
+                data: extraLessons,
+            } = await supabase
+                .from("lessons")
+                .select(`
+      id,
+      title,
+      description,
+      slug,
+      unit_number,
+      lesson_number
+    `)
+                .in(
+                    "id",
+                    missingLessonIds
+                );
+
+
+            for (
+                const lesson
+                of extraLessons ?? []
+            ) {
+                lessonMap.set(
+                    lesson.id,
+                    lesson as LessonRow
+                );
+            }
+
+        }
+
+        homeworkMap =
+            new Map(
+                (homeworks ?? []).map(
+                    (homework) => [
+                        homework.id,
+                        homework,
+                    ]
+                )
+            );
+
+    }
+
+
+    // =====================================================
+    // NOTIFICATIONS
+    // =====================================================
+
+    const {
+        data: notifications,
+    } = await supabase
+        .from("notifications")
+        .select(`
+      id,
+      title,
+      message,
+      href,
+      read_at,
+      created_at
+    `)
+        .eq(
+            "user_id",
+            user.id
+        )
+        .order(
+            "created_at",
+            {
+                ascending: false,
+            }
+        )
+        .limit(3);
+
+
+    const firstName =
+        profile.full_name
+            ?.trim()
+            .split(" ")[0] ??
+        "there";
+
+
+    const total =
+        totalLessons ?? 0;
+
+    const completed =
+        completedLessons ?? 0;
+
+    const courseProgress =
+        total > 0
+            ? Math.round(
+                (completed / total) *
+                100
+            )
+            : 0;
+
+
+    return (
+        <main className="min-h-screen bg-[#050914] text-white">
+
+            <StudentHeader />
+
+
+            <div className="relative mx-auto max-w-7xl px-5 py-10 sm:px-6 sm:py-14">
+
+                {/* BACKGROUND GLOWS */}
+
+                <div className="pointer-events-none absolute -left-40 top-0 h-96 w-96 rounded-full bg-[#7A5CFF]/10 blur-[150px]" />
+
+                <div className="pointer-events-none absolute right-[-180px] top-40 h-96 w-96 rounded-full bg-[#00E5FF]/5 blur-[150px]" />
+
+
+                {/* =================================================
+            WELCOME
+        ================================================= */}
+
+                <section className="relative">
+
+                    <p className="text-xs font-semibold tracking-[0.2em] text-[#C6FF00]">
+                        STUDENT DASHBOARD
+                    </p>
+
+                    <h1 className="mt-3 text-3xl font-semibold sm:text-4xl">
+                        Welcome back, {firstName}.
+                    </h1>
+
+                    <p className="mt-3 text-sm text-white/35">
+                        Pick up where you left off and keep building.
+                    </p>
+
+                </section>
+
+
+                {/* =================================================
+            TOP GRID
+        ================================================= */}
+
+                <div className="relative mt-10 grid gap-5 lg:grid-cols-[1.5fr_0.8fr]">
+
+                    {/* CONTINUE LEARNING */}
+
+                    <section className="overflow-hidden rounded-[30px] border border-white/10 bg-[#0b1020]">
+
+                        <div className="bg-gradient-to-br from-[#00E5FF]/8 via-transparent to-[#7A5CFF]/10 p-6 sm:p-8">
+
+                            <p className="text-xs font-semibold tracking-[0.18em] text-[#00E5FF]">
+                                CONTINUE LEARNING
+                            </p>
+
+
+                            {continueLesson &&
+                                continueProgress ? (
+
+                                <>
+                                    <h2 className="mt-4 text-2xl font-semibold">
+                                        {continueLesson.title}
+                                    </h2>
+
+                                    {continueLesson.description && (
+                                        <p className="mt-2 text-sm leading-6 text-white/40">
+                                            {
+                                                continueLesson.description
+                                            }
+                                        </p>
+                                    )}
+
+
+                                    <div className="mt-7">
+
+                                        <div className="flex items-center justify-between text-xs">
+
+                                            <span className="text-white/35">
+                                                Video progress
+                                            </span>
+
+                                            <span className="font-semibold text-[#00E5FF]">
+                                                {
+                                                    continueProgress.progress_percent
+                                                }
+                                                %
+                                            </span>
+
+                                        </div>
+
+
+                                        <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/[0.07]">
+
+                                            <div
+                                                className="h-full rounded-full bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF]"
+                                                style={{
+                                                    width:
+                                                        `${Math.min(
+                                                            100,
+                                                            continueProgress.progress_percent
+                                                        )}%`,
+                                                }}
+                                            />
+
+                                        </div>
+
+                                    </div>
+
+
+                                    <Link
+                                        href={`/lessons/${continueLesson.slug}`}
+                                        className="mt-7 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] px-5 py-3 text-sm font-semibold text-[#050914]"
+                                    >
+                                        Continue Lesson
+                                        <span>→</span>
+                                    </Link>
+                                </>
+
+                            ) : (
+
+                                <>
+                                    <h2 className="mt-4 text-2xl font-semibold">
+                                        Ready to start?
+                                    </h2>
+
+                                    <p className="mt-3 text-sm leading-6 text-white/40">
+                                        Choose a lesson from the Programming course and start learning.
+                                    </p>
+
+                                    <Link
+                                        href="/programming"
+                                        className="mt-7 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] px-5 py-3 text-sm font-semibold text-[#050914]"
+                                    >
+                                        Browse Lessons
+                                        <span>→</span>
+                                    </Link>
+                                </>
+
+                            )}
+
+                        </div>
+
+                    </section>
+
+
+                    {/* COURSE PROGRESS */}
+
+                    <section className="rounded-[30px] border border-white/10 bg-[#0b1020] p-6 sm:p-8">
+
+                        <p className="text-xs font-semibold tracking-[0.18em] text-[#7A5CFF]">
+                            YOUR PROGRESS
+                        </p>
+
+
+                        <div className="mt-6 flex items-end gap-2">
+
+                            <span className="text-5xl font-semibold">
+                                {courseProgress}%
+                            </span>
+
+                            <span className="mb-1 text-sm text-white/30">
+                                complete
+                            </span>
+
+                        </div>
+
+
+                        <div className="mt-6 h-2 overflow-hidden rounded-full bg-white/[0.07]">
+
+                            <div
+                                className="h-full rounded-full bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF]"
+                                style={{
+                                    width:
+                                        `${courseProgress}%`,
+                                }}
+                            />
+
+                        </div>
+
+
+                        <div className="mt-6 flex items-center justify-between border-t border-white/[0.07] pt-5">
+
+                            <div>
+
+                                <p className="text-2xl font-semibold">
+                                    {completed}
+                                </p>
+
+                                <p className="mt-1 text-xs text-white/30">
+                                    Completed
+                                </p>
+
+                            </div>
+
+
+                            <div className="text-right">
+
+                                <p className="text-2xl font-semibold">
+                                    {total}
+                                </p>
+
+                                <p className="mt-1 text-xs text-white/30">
+                                    Total lessons
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                </div>
+
+
+                {/* =================================================
+            BOTTOM GRID
+        ================================================= */}
+
+                <div className="relative mt-5 grid gap-5 lg:grid-cols-2">
+
+                    {/* HOMEWORK */}
+
+                    <section className="rounded-[30px] border border-white/10 bg-[#0b1020] p-6 sm:p-7">
+
+                        <div className="flex items-center justify-between gap-4">
+
+                            <div>
+
+                                <p className="text-xs font-semibold tracking-[0.18em] text-[#A99AFF]">
+                                    HOMEWORK
+                                </p>
+
+                                <h2 className="mt-2 text-xl font-semibold">
+                                    Recent activity
+                                </h2>
+
+                            </div>
+
+                        </div>
+
+
+                        <div className="mt-6 space-y-3">
+
+                            {submissions.length >
+                                0 ? (
+
+                                submissions.map(
+                                    (submission) => {
+
+                                        const homework =
+                                            homeworkMap.get(
+                                                submission.homework_id
+                                            );
+
+
+                                        if (!homework) {
+                                            return null;
+                                        }
+
+
+                                        const lesson =
+                                            lessonMap.get(
+                                                homework.lesson_id
+                                            );
+
+
+                                        return (
+                                            <Link
+                                                key={
+                                                    submission.id
+                                                }
+                                                href={
+                                                    lesson
+                                                        ? `/lessons/${lesson.slug}/homework/${homework.id}`
+                                                        : "/programming"
+                                                }
+                                                className="flex items-center justify-between gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 transition hover:bg-white/[0.04]"
+                                            >
+
+                                                <div className="min-w-0">
+
+                                                    <p className="truncate text-sm font-medium">
+                                                        {
+                                                            homework.title
+                                                        }
+                                                    </p>
+
+                                                    <p className="mt-1 text-xs capitalize text-white/30">
+                                                        {
+                                                            submission.status.replace(
+                                                                "_",
+                                                                " "
+                                                            )
+                                                        }
+                                                    </p>
+
+                                                </div>
+
+
+                                                {submission.status ===
+                                                    "graded" && (
+                                                        <div className="shrink-0 text-right">
+
+                                                            <span className="font-semibold text-[#C6FF00]">
+                                                                {
+                                                                    submission.score ??
+                                                                    0
+                                                                }
+                                                            </span>
+
+                                                            <span className="text-xs text-white/30">
+                                                                {" "}
+                                                                /{" "}
+                                                                {
+                                                                    homework.max_score
+                                                                }
+                                                            </span>
+
+                                                        </div>
+                                                    )}
+
+                                            </Link>
+                                        );
+                                    }
+                                )
+
+                            ) : (
+
+                                <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center">
+
+                                    <p className="text-sm text-white/35">
+                                        No homework activity yet.
+                                    </p>
+
+                                </div>
+
+                            )}
+
+                        </div>
+
+                    </section>
+
+
+                    {/* NOTIFICATIONS */}
+
+                    <section className="rounded-[30px] border border-white/10 bg-[#0b1020] p-6 sm:p-7">
+
+                        <div className="flex items-center justify-between gap-4">
+
+                            <div>
+
+                                <p className="text-xs font-semibold tracking-[0.18em] text-[#C6FF00]">
+                                    NOTIFICATIONS
+                                </p>
+
+                                <h2 className="mt-2 text-xl font-semibold">
+                                    What's new
+                                </h2>
+
+                            </div>
+
+
+                            <Link
+                                href="/notifications"
+                                className="text-xs font-medium text-[#00E5FF]"
+                            >
+                                View all →
+                            </Link>
+
+                        </div>
+
+
+                        <div className="mt-6 space-y-3">
+
+                            {(notifications ??
+                                []).length > 0 ? (
+
+                                notifications?.map(
+                                    (notification) => (
+
+                                        <Link
+                                            key={
+                                                notification.id
+                                            }
+                                            href={
+                                                notification.href ??
+                                                "/notifications"
+                                            }
+                                            className="relative block rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 transition hover:bg-white/[0.04]"
+                                        >
+
+                                            {!notification.read_at && (
+                                                <span className="absolute right-4 top-4 h-2 w-2 rounded-full bg-[#C6FF00]" />
+                                            )}
+
+
+                                            <p className="pr-5 text-sm font-medium">
+                                                {
+                                                    notification.title
+                                                }
+                                            </p>
+
+                                            <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/30">
+                                                {
+                                                    notification.message
+                                                }
+                                            </p>
+
+                                        </Link>
+
+                                    )
+                                )
+
+                            ) : (
+
+                                <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center">
+
+                                    <p className="text-sm text-white/35">
+                                        Nothing new yet.
+                                    </p>
+
+                                </div>
+
+                            )}
+
+                        </div>
+
+                    </section>
+
+                </div>
+
+            </div>
+
+        </main>
+    );
+}

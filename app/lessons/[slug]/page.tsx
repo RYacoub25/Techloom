@@ -158,7 +158,45 @@ export default async function LessonPage({
 
         purchased = Boolean(purchase);
     }
+    let lessonProgress: {
+        progress_percent: number;
+        watched_seconds: number;
+        last_position_seconds: number;
+        duration_seconds: number | null;
+        completed_at: string | null;
+    } | null = null;
 
+
+    if (
+        profile.role === "student"
+    ) {
+
+        const {
+            data: progressData,
+        } = await supabase
+            .from("lesson_progress")
+            .select(`
+      progress_percent,
+      watched_seconds,
+      last_position_seconds,
+      duration_seconds,
+      completed_at
+    `)
+            .eq(
+                "student_id",
+                user.id
+            )
+            .eq(
+                "lesson_id",
+                lesson.id
+            )
+            .maybeSingle();
+
+
+        lessonProgress =
+            progressData;
+
+    }
     const hasAccess =
         isAdmin ||
         lesson.is_free ||
@@ -402,12 +440,50 @@ export default async function LessonPage({
                             playbackId={
                                 lessonContent.video_playback_id
                             }
+
                             tokens={
                                 videoTokens
                             }
+
                             title={
                                 lesson.title
                             }
+
+                            lessonId={
+                                lesson.id
+                            }
+
+                            trackProgress={
+                                profile.role ===
+                                "student"
+                            }
+
+                            initialProgress={{
+                                progressPercent:
+                                    lessonProgress
+                                        ?.progress_percent ??
+                                    0,
+
+                                watchedSeconds:
+                                    Number(
+                                        lessonProgress
+                                            ?.watched_seconds ??
+                                        0
+                                    ),
+
+                                lastPositionSeconds:
+                                    Number(
+                                        lessonProgress
+                                            ?.last_position_seconds ??
+                                        0
+                                    ),
+
+                                completed:
+                                    Boolean(
+                                        lessonProgress
+                                            ?.completed_at
+                                    ),
+                            }}
                         />
 
                     ) : (
