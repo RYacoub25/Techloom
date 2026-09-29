@@ -32,6 +32,14 @@ export default function AdminHeader({
             href: "/admin/lessons",
         },
         {
+            label: "Students",
+            href: "/admin/students",
+        },
+        {
+            label: "Analytics",
+            href: "/admin/analytics",
+        },
+        {
             label: "Payments & Access",
             href: "/admin/access",
         },
@@ -40,6 +48,11 @@ export default function AdminHeader({
             href: "/admin/grading",
             badge: pendingGradingCount,
         },
+        {
+            href: "/admin/admins",
+            label: "Admins",
+        }
+
     ];
 
 
@@ -73,7 +86,7 @@ export default function AdminHeader({
             DESKTOP
         ========================================= */}
 
-                <div className="ml-auto hidden items-center gap-2 lg:flex">
+                <div className="ml-auto hidden items-center gap-2 xl:flex">
 
                     <AdminNavLinks
                         pendingGradingCount={
@@ -117,7 +130,7 @@ export default function AdminHeader({
                         mobileOpen
                     }
                     aria-label="Admin menu"
-                    className={`ml-auto flex h-11 items-center gap-2 rounded-xl border px-3.5 text-sm font-medium transition lg:hidden ${mobileOpen
+                    className={`ml-auto flex h-11 items-center gap-2 rounded-xl border px-3.5 text-sm font-medium transition xl:hidden ${mobileOpen
                         ? "border-[#7A5CFF]/40 bg-[#7A5CFF]/10 text-white"
                         : "border-white/10 bg-white/[0.03] text-white/60"
                         }`}
@@ -175,7 +188,7 @@ export default function AdminHeader({
       ========================================= */}
 
             {mobileOpen && (
-                <div className="border-t border-white/[0.07] bg-[#050914] px-5 pb-5 pt-4 lg:hidden">
+                <div className="border-t border-white/[0.07] bg-[#050914] px-5 pb-5 pt-4 xl:hidden">
 
                     <div className="mx-auto max-w-7xl">
 

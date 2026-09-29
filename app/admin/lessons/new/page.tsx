@@ -34,7 +34,7 @@ export default async function NewLessonPage() {
             </h1>
 
             <p className="mt-3 text-white/40">
-                Add a new lesson to Hakim Magdy's Programming
+                Add a new lesson to Hakim Magdy&apos;s Programming
                 curriculum.
             </p>
 

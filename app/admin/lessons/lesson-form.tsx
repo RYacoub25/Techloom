@@ -9,6 +9,9 @@ type LessonData = {
     title: string;
     description: string | null;
     lesson_number: number;
+    curriculum_code: string | null;
+    unit_number: number | null;
+    unit_title: string | null;
     estimated_duration_minutes: number | null;
     price_piasters: number;
     is_free: boolean;
@@ -51,6 +54,15 @@ export default function LessonForm({
 
     const [description, setDescription] =
         useState(lesson?.description ?? "");
+
+    const [curriculumCode, setCurriculumCode] =
+        useState(lesson?.curriculum_code ?? "");
+
+    const [unitNumber, setUnitNumber] =
+        useState(lesson?.unit_number ?? 1);
+
+    const [unitTitle, setUnitTitle] =
+        useState(lesson?.unit_title ?? "");
 
     const [duration, setDuration] =
         useState(
@@ -97,6 +109,16 @@ export default function LessonForm({
             return;
         }
 
+        if (!Number.isInteger(unitNumber) || unitNumber < 1) {
+            setError("Unit number must be at least 1.");
+            return;
+        }
+
+        if (duration !== null && (!Number.isInteger(duration) || duration < 1)) {
+            setError("Duration must be at least 1 minute.");
+            return;
+        }
+
         if (!isFree && price <= 0) {
             setError("Enter a valid lesson price.");
             return;
@@ -116,6 +138,9 @@ export default function LessonForm({
             description:
                 description.trim() || null,
             lesson_number: lessonNumber,
+            curriculum_code: curriculumCode.trim() || null,
+            unit_number: unitNumber,
+            unit_title: unitTitle.trim() || null,
             estimated_duration_minutes:
                 duration || null,
             price_piasters: isFree
@@ -223,6 +248,54 @@ export default function LessonForm({
                                 }
                                 className="h-12 w-full rounded-xl border border-white/10 bg-[#050914] px-4 outline-none focus:border-[#7A5CFF]"
                             />
+                        </div>
+
+                        <div className="grid gap-6 sm:grid-cols-2">
+                            <div>
+                                <label htmlFor="lesson-unit-number" className="mb-2 block text-sm text-white/65">
+                                    Unit number *
+                                </label>
+                                <input
+                                    id="lesson-unit-number"
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    value={unitNumber}
+                                    onChange={(e) => setUnitNumber(Number(e.target.value))}
+                                    className="h-12 w-full rounded-xl border border-white/10 bg-[#050914] px-4 outline-none focus:border-[#7A5CFF]"
+                                />
+                            </div>
+
+                            <div>
+                                <label htmlFor="lesson-curriculum-code" className="mb-2 block text-sm text-white/65">
+                                    Curriculum code
+                                </label>
+                                <input
+                                    id="lesson-curriculum-code"
+                                    value={curriculumCode}
+                                    onChange={(e) => setCurriculumCode(e.target.value)}
+                                    maxLength={30}
+                                    placeholder="1.1"
+                                    className="h-12 w-full rounded-xl border border-white/10 bg-[#050914] px-4 outline-none placeholder:text-white/20 focus:border-[#7A5CFF]"
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label htmlFor="lesson-unit-title" className="mb-2 block text-sm text-white/65">
+                                Unit title
+                            </label>
+                            <input
+                                id="lesson-unit-title"
+                                value={unitTitle}
+                                onChange={(e) => setUnitTitle(e.target.value)}
+                                maxLength={120}
+                                placeholder="Introduction to programming"
+                                className="h-12 w-full rounded-xl border border-white/10 bg-[#050914] px-4 outline-none placeholder:text-white/20 focus:border-[#7A5CFF]"
+                            />
+                            <p className="mt-2 text-xs text-white/30">
+                                Lessons with the same unit number and title appear together in the student curriculum.
+                            </p>
                         </div>
 
                         <div>

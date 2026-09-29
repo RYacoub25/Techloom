@@ -1,447 +1,733 @@
 "use client";
 
-import Link from "next/link";
-
 import {
     FormEvent,
     useState,
 } from "react";
 
 import {
-    useRouter,
-} from "next/navigation";
-
-import {
     createClient,
 } from "@/lib/supabase/client";
 
 
-type ProfileData = {
-    fullName: string;
-    phone: string;
-    schoolName: string;
-    governorate: string;
-    city: string;
+type Profile = {
+
+    full_name:
+    string | null;
+
+    contact_email:
+    string | null;
+
+    phone:
+    string | null;
+
+    phone_verified_at:
+    string | null;
+
+    school_name:
+    string | null;
+
+    governorate:
+    string | null;
+
+    city:
+    string | null;
+
+    guardian_name:
+    string | null;
+
+    guardian_phone:
+    string | null;
+
+    referral_source:
+    string | null;
+
+    onboarding_completed:
+    boolean;
 };
 
 
+const governorates = [
+    "Cairo",
+    "Giza",
+    "Alexandria",
+    "Qalyubia",
+    "Sharqia",
+    "Dakahlia",
+    "Gharbia",
+    "Monufia",
+    "Beheira",
+    "Kafr El Sheikh",
+    "Damietta",
+    "Port Said",
+    "Ismailia",
+    "Suez",
+    "Fayoum",
+    "Beni Suef",
+    "Minya",
+    "Assiut",
+    "Sohag",
+    "Qena",
+    "Luxor",
+    "Aswan",
+    "Red Sea",
+    "New Valley",
+    "Matrouh",
+    "North Sinai",
+    "South Sinai",
+];
+
+
+function formatPhone(
+    value:
+        string | null
+) {
+
+    if (!value) {
+        return "Not available";
+    }
+
+
+    if (
+        value.startsWith(
+            "+2"
+        )
+    ) {
+
+        return (
+            "0" +
+            value.slice(3)
+        );
+
+    }
+
+
+    return value;
+}
+
+
+function validEmail(
+    value: string
+) {
+
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+        value
+    );
+}
+
+
 export default function ProfileForm({
-    email,
-    initialProfile,
+    profile,
 }: {
-    email: string;
-    initialProfile: ProfileData;
+    profile: Profile;
 }) {
+
     const supabase =
         createClient();
 
-    const router =
-        useRouter();
+
+    const [
+        fullName,
+        setFullName,
+    ] = useState(
+        profile.full_name ??
+        ""
+    );
 
 
-    const [editing, setEditing] =
-        useState(false);
-
-    const [saving, setSaving] =
-        useState(false);
-
-    const [success, setSuccess] =
-        useState("");
-
-    const [error, setError] =
-        useState("");
+    const [
+        contactEmail,
+        setContactEmail,
+    ] = useState(
+        profile.contact_email ??
+        ""
+    );
 
 
-    const [form, setForm] =
-        useState<ProfileData>(
-            initialProfile
-        );
+    const [
+        schoolName,
+        setSchoolName,
+    ] = useState(
+        profile.school_name ??
+        ""
+    );
 
 
-    function updateField(
-        field: keyof ProfileData,
-        value: string
-    ) {
-        setForm(
-            (current) => ({
-                ...current,
-                [field]: value,
-            })
-        );
-    }
+    const [
+        governorate,
+        setGovernorate,
+    ] = useState(
+        profile.governorate ??
+        ""
+    );
 
 
-    function cancelEditing() {
-        setForm(
-            initialProfile
-        );
-
-        setEditing(false);
-        setError("");
-        setSuccess("");
-    }
+    const [
+        city,
+        setCity,
+    ] = useState(
+        profile.city ??
+        ""
+    );
 
 
-    async function handleSubmit(
+    const [
+        guardianName,
+        setGuardianName,
+    ] = useState(
+        profile.guardian_name ??
+        ""
+    );
+
+
+    const [
+        guardianPhone,
+        setGuardianPhone,
+    ] = useState(
+        profile.guardian_phone ??
+        ""
+    );
+
+
+    const [
+        referralSource,
+        setReferralSource,
+    ] = useState(
+        profile.referral_source ??
+        ""
+    );
+
+
+    const [
+        loading,
+        setLoading,
+    ] = useState(false);
+
+
+    const [
+        error,
+        setError,
+    ] = useState("");
+
+
+    const [
+        success,
+        setSuccess,
+    ] = useState("");
+
+
+    async function saveProfile(
         event:
             FormEvent<HTMLFormElement>
     ) {
+
         event.preventDefault();
 
         setError("");
         setSuccess("");
 
 
-        if (!form.fullName.trim()) {
+        if (
+            !fullName.trim()
+        ) {
+
             setError(
-                "Your full name is required."
+                "Enter your full name."
             );
 
             return;
+
         }
 
 
-        if (!form.phone.trim()) {
+        if (
+            !contactEmail.trim() ||
+            !validEmail(
+                contactEmail.trim()
+            )
+        ) {
+
             setError(
-                "Your phone number is required."
+                "Enter a valid email address."
             );
 
             return;
+
         }
 
 
-        setSaving(true);
+        if (
+            !schoolName.trim()
+        ) {
 
-
-        const { error } =
-            await supabase.rpc(
-                "update_my_profile",
-                {
-                    p_full_name:
-                        form.fullName,
-
-                    p_phone:
-                        form.phone,
-
-                    p_school_name:
-                        form.schoolName,
-
-                    p_governorate:
-                        form.governorate,
-
-                    p_city:
-                        form.city,
-                }
+            setError(
+                "Enter your school name."
             );
 
+            return;
 
-        setSaving(false);
+        }
 
 
-        if (error) {
+        if (
+            !governorate
+        ) {
+
+            setError(
+                "Choose your governorate."
+            );
+
+            return;
+
+        }
+
+
+        setLoading(true);
+
+
+        const {
+            error:
+            updateError,
+        } = await supabase.rpc(
+            "update_my_student_profile",
+            {
+                p_full_name:
+                    fullName.trim(),
+
+                p_contact_email:
+                    contactEmail
+                        .trim()
+                        .toLowerCase(),
+
+                p_school_name:
+                    schoolName.trim(),
+
+                p_governorate:
+                    governorate,
+
+                p_city:
+                    city.trim(),
+
+                p_guardian_name:
+                    guardianName.trim(),
+
+                p_guardian_phone:
+                    guardianPhone.trim(),
+
+                p_referral_source:
+                    referralSource,
+            }
+        );
+
+
+        setLoading(false);
+
+
+        if (updateError) {
+
             console.error(
-                "Profile update failed:",
-                error
+                "Profile update error:",
+                updateError
             );
 
+
             setError(
-                error.message
+                updateError.message
             );
 
             return;
+
         }
 
 
         setSuccess(
-            "Profile updated successfully."
+            "Your profile has been updated."
         );
-
-        setEditing(false);
-
-        router.refresh();
     }
 
 
-    const inputClass =
-        "w-full rounded-2xl border border-white/10 bg-[#050914] px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/20 focus:border-[#00E5FF]/40 disabled:cursor-default disabled:bg-white/[0.02] disabled:text-white/45";
-
-
     return (
-        <form
-            onSubmit={handleSubmit}
-            className="space-y-6"
-        >
+        <main className="min-h-screen bg-[#050914] px-5 py-10 text-white">
 
-            {/* =========================================
-          PERSONAL INFO
-      ========================================= */}
+            <div className="mx-auto max-w-3xl">
 
-            <section className="rounded-[30px] border border-white/10 bg-[#0b1020] p-6 sm:p-8">
+                {/* HEADER */}
 
-                <div className="flex items-center justify-between gap-4">
+                <div>
 
-                    <div>
-
-                        <p className="text-xs font-semibold tracking-[0.18em] text-[#00E5FF]">
-                            PERSONAL
-                        </p>
-
-                        <h2 className="mt-2 text-xl font-semibold">
-                            Personal information
-                        </h2>
-
-                    </div>
+                    <p className="text-xs font-semibold tracking-[0.18em] text-[#00E5FF]">
+                        MY PROFILE
+                    </p>
 
 
-                    {!editing && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setEditing(true);
-                                setSuccess("");
-                            }}
-                            className="rounded-xl border border-[#00E5FF]/20 bg-[#00E5FF]/5 px-4 py-2 text-sm font-medium text-[#00E5FF]"
-                        >
-                            Edit Profile
-                        </button>
-                    )}
-
-                </div>
+                    <h1 className="mt-3 text-4xl font-semibold">
+                        Account details
+                    </h1>
 
 
-                <div className="mt-7 grid gap-5 sm:grid-cols-2">
-
-                    <div>
-
-                        <label className="mb-2 block text-xs font-medium text-white/35">
-                            Full name
-                        </label>
-
-                        <input
-                            value={form.fullName}
-                            disabled={!editing}
-                            onChange={(event) =>
-                                updateField(
-                                    "fullName",
-                                    event.target.value
-                                )
-                            }
-                            className={inputClass}
-                        />
-
-                    </div>
-
-
-                    <div>
-
-                        <label className="mb-2 block text-xs font-medium text-white/35">
-                            Phone number
-                        </label>
-
-                        <input
-                            value={form.phone}
-                            disabled={!editing}
-                            onChange={(event) =>
-                                updateField(
-                                    "phone",
-                                    event.target.value
-                                )
-                            }
-                            className={inputClass}
-                        />
-
-                    </div>
-
-                </div>
-
-            </section>
-
-
-            {/* =========================================
-          SCHOOL INFO
-      ========================================= */}
-
-            <section className="rounded-[30px] border border-white/10 bg-[#0b1020] p-6 sm:p-8">
-
-                <p className="text-xs font-semibold tracking-[0.18em] text-[#7A5CFF]">
-                    SCHOOL
-                </p>
-
-                <h2 className="mt-2 text-xl font-semibold">
-                    School information
-                </h2>
-
-
-                <div className="mt-7 grid gap-5 sm:grid-cols-2">
-
-                    <div className="sm:col-span-2">
-
-                        <label className="mb-2 block text-xs font-medium text-white/35">
-                            School name
-                        </label>
-
-                        <input
-                            value={
-                                form.schoolName
-                            }
-                            disabled={!editing}
-                            onChange={(event) =>
-                                updateField(
-                                    "schoolName",
-                                    event.target.value
-                                )
-                            }
-                            className={inputClass}
-                        />
-
-                    </div>
-
-
-                    <div>
-
-                        <label className="mb-2 block text-xs font-medium text-white/35">
-                            Governorate
-                        </label>
-
-                        <input
-                            value={
-                                form.governorate
-                            }
-                            disabled={!editing}
-                            onChange={(event) =>
-                                updateField(
-                                    "governorate",
-                                    event.target.value
-                                )
-                            }
-                            className={inputClass}
-                        />
-
-                    </div>
-
-
-                    <div>
-
-                        <label className="mb-2 block text-xs font-medium text-white/35">
-                            City
-                        </label>
-
-                        <input
-                            value={form.city}
-                            disabled={!editing}
-                            onChange={(event) =>
-                                updateField(
-                                    "city",
-                                    event.target.value
-                                )
-                            }
-                            className={inputClass}
-                        />
-
-                    </div>
-
-                </div>
-
-            </section>
-
-
-            {/* =========================================
-          ACCOUNT
-      ========================================= */}
-
-            <section className="rounded-[30px] border border-white/10 bg-[#0b1020] p-6 sm:p-8">
-
-                <p className="text-xs font-semibold tracking-[0.18em] text-[#C6FF00]">
-                    ACCOUNT
-                </p>
-
-                <h2 className="mt-2 text-xl font-semibold">
-                    Account & security
-                </h2>
-
-
-                <div className="mt-7">
-
-                    <label className="mb-2 block text-xs font-medium text-white/35">
-                        Email address
-                    </label>
-
-                    <div className="rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3 text-sm text-white/45">
-                        {email}
-                    </div>
-
-                    <p className="mt-2 text-xs text-white/25">
-                        Your login email cannot be changed from your profile yet.
+                    <p className="mt-3 text-sm text-white/40">
+                        Keep your Techloom information up to date.
                     </p>
 
                 </div>
 
 
-                <div className="mt-6 border-t border-white/10 pt-6">
+                {/* PHONE / ACCOUNT ID */}
 
-                    <Link
-                        href="/auth/forgot-password"
-                        className="inline-flex items-center gap-2 rounded-xl border border-[#7A5CFF]/20 bg-[#7A5CFF]/5 px-4 py-2.5 text-sm font-medium text-[#A99AFF] transition hover:bg-[#7A5CFF]/10"
-                    >
-                        Reset Password
-                        <span>→</span>
-                    </Link>
+                <div className="mt-8 rounded-3xl border border-[#C6FF00]/15 bg-[#C6FF00]/[0.03] p-6">
+
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+
+                        <div>
+
+                            <p className="text-xs font-semibold tracking-[0.16em] text-[#C6FF00]">
+                                ACCOUNT MOBILE
+                            </p>
+
+
+                            <p className="mt-2 text-xl font-medium">
+                                {formatPhone(
+                                    profile.phone
+                                )}
+                            </p>
+
+                        </div>
+
+
+                        <span className="w-fit rounded-full border border-[#C6FF00]/20 bg-[#C6FF00]/5 px-3 py-1 text-[10px] font-semibold text-[#C6FF00]">
+                            ACCOUNT ID
+                        </span>
+
+                    </div>
+
+
+                    <p className="mt-4 max-w-xl text-xs leading-5 text-white/30">
+                        Your mobile number is your Techloom login ID
+                        and cannot be changed from your profile.
+                    </p>
 
                 </div>
 
-            </section>
+
+                {/* FORM */}
+
+                <form
+                    onSubmit={
+                        saveProfile
+                    }
+                    className="mt-8 rounded-3xl border border-white/10 bg-[#0b1020] p-6 sm:p-8"
+                >
+
+                    <div className="grid gap-6 md:grid-cols-2">
+
+                        <Field
+                            label="Full name"
+                            value={
+                                fullName
+                            }
+                            onChange={
+                                setFullName
+                            }
+                            placeholder="Ahmed Mohamed Hassan"
+                            required
+                        />
 
 
-            {/* =========================================
-          MESSAGES
-      ========================================= */}
+                        <Field
+                            label="Contact email"
+                            value={
+                                contactEmail
+                            }
+                            onChange={
+                                setContactEmail
+                            }
+                            placeholder="ahmed@example.com"
+                            type="email"
+                            required
+                        />
 
-            {error && (
-                <div className="rounded-2xl border border-red-400/20 bg-red-400/5 p-4 text-sm text-red-300">
-                    {error}
-                </div>
-            )}
-
-
-            {success && (
-                <div className="rounded-2xl border border-[#C6FF00]/20 bg-[#C6FF00]/5 p-4 text-sm text-[#C6FF00]">
-                    ✓ {success}
-                </div>
-            )}
+                    </div>
 
 
-            {/* =========================================
-          EDIT ACTIONS
-      ========================================= */}
+                    <p className="mt-3 text-xs text-white/25">
+                        This email is for contact only. You still log in using your mobile number.
+                    </p>
 
-            {editing && (
-                <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
 
-                    <button
-                        type="button"
-                        disabled={saving}
-                        onClick={
-                            cancelEditing
-                        }
-                        className="rounded-xl border border-white/10 px-5 py-3 text-sm font-medium text-white/45 transition hover:bg-white/5 hover:text-white"
-                    >
-                        Cancel
-                    </button>
+                    <div className="mt-7">
+
+                        <Field
+                            label="School name"
+                            value={
+                                schoolName
+                            }
+                            onChange={
+                                setSchoolName
+                            }
+                            placeholder="Your school"
+                            required
+                        />
+
+                    </div>
+
+
+                    <div className="mt-7 grid gap-6 md:grid-cols-2">
+
+                        <div>
+
+                            <label className="mb-2 block text-sm text-white/60">
+                                Governorate
+                            </label>
+
+
+                            <select
+                                value={
+                                    governorate
+                                }
+                                onChange={(
+                                    event
+                                ) =>
+                                    setGovernorate(
+                                        event.target.value
+                                    )
+                                }
+                                required
+                                className="h-12 w-full rounded-xl border border-white/10 bg-[#050914] px-4 outline-none transition focus:border-[#00E5FF]/60"
+                            >
+
+                                <option value="">
+                                    Select governorate
+                                </option>
+
+
+                                {governorates.map(
+                                    (item) => (
+
+                                        <option
+                                            key={
+                                                item
+                                            }
+                                            value={
+                                                item
+                                            }
+                                        >
+                                            {item}
+                                        </option>
+
+                                    )
+                                )}
+
+                            </select>
+
+                        </div>
+
+
+                        <Field
+                            label="City / Area"
+                            value={
+                                city
+                            }
+                            onChange={
+                                setCity
+                            }
+                            placeholder="New Cairo"
+                            required
+                        />
+
+                    </div>
+
+
+                    {/* GUARDIAN */}
+
+                    <div className="mt-8 border-t border-white/10 pt-8">
+
+                        <h2 className="font-medium">
+                            Parent / Guardian
+                        </h2>
+
+
+                        <div className="mt-5 grid gap-6 md:grid-cols-2">
+
+                            <Field
+                                label="Guardian name"
+                                value={
+                                    guardianName
+                                }
+                                onChange={
+                                    setGuardianName
+                                }
+                                placeholder="Mohamed Hassan"
+                                required
+                            />
+
+
+                            <Field
+                                label="Guardian phone"
+                                value={
+                                    guardianPhone
+                                }
+                                onChange={
+                                    setGuardianPhone
+                                }
+                                placeholder="01xxxxxxxxx"
+                                type="tel"
+                                required
+                            />
+
+                        </div>
+
+                    </div>
+
+
+                    {/* REFERRAL */}
+
+                    <div className="mt-8 border-t border-white/10 pt-8">
+
+                        <label className="mb-2 block text-sm text-white/60">
+                            How did you hear about Techloom?
+                        </label>
+
+
+                        <select
+                            value={
+                                referralSource
+                            }
+                            onChange={(
+                                event
+                            ) =>
+                                setReferralSource(
+                                    event.target.value
+                                )
+                            }
+                            className="h-12 w-full rounded-xl border border-white/10 bg-[#050914] px-4 outline-none transition focus:border-[#7A5CFF]/60"
+                        >
+
+                            <option value="">
+                                Select an option
+                            </option>
+
+                            <option value="friend">
+                                Friend
+                            </option>
+
+                            <option value="school">
+                                School
+                            </option>
+
+                            <option value="instagram">
+                                Instagram
+                            </option>
+
+                            <option value="facebook">
+                                Facebook
+                            </option>
+
+                            <option value="tiktok">
+                                TikTok
+                            </option>
+
+                            <option value="other">
+                                Other
+                            </option>
+
+                        </select>
+
+                    </div>
+
+
+                    {error && (
+
+                        <div className="mt-6 rounded-xl border border-red-400/20 bg-red-400/[0.06] px-4 py-3 text-sm text-red-300">
+                            {error}
+                        </div>
+
+                    )}
+
+
+                    {success && (
+
+                        <div className="mt-6 rounded-xl border border-[#C6FF00]/20 bg-[#C6FF00]/[0.05] px-4 py-3 text-sm text-[#C6FF00]">
+                            {success}
+                        </div>
+
+                    )}
 
 
                     <button
                         type="submit"
-                        disabled={saving}
-                        className="rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] px-6 py-3 text-sm font-semibold text-[#050914] disabled:opacity-50"
+                        disabled={
+                            loading
+                        }
+                        className="mt-7 h-12 w-full rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] font-semibold text-[#050914] disabled:opacity-50"
                     >
-                        {saving
+                        {loading
                             ? "Saving..."
-                            : "Save Changes"}
+                            : "Save changes"}
                     </button>
 
-                </div>
-            )}
+                </form>
 
-        </form>
+            </div>
+
+        </main>
+    );
+}
+
+
+function Field({
+    label,
+    value,
+    onChange,
+    placeholder,
+    type = "text",
+    required = false,
+}: {
+    label: string;
+
+    value: string;
+
+    onChange:
+    (value: string) =>
+        void;
+
+    placeholder?: string;
+
+    type?: string;
+
+    required?: boolean;
+}) {
+
+    return (
+        <div>
+
+            <label className="mb-2 block text-sm text-white/60">
+                {label}
+            </label>
+
+
+            <input
+                type={
+                    type
+                }
+                value={
+                    value
+                }
+                onChange={(
+                    event
+                ) =>
+                    onChange(
+                        event.target.value
+                    )
+                }
+                placeholder={
+                    placeholder
+                }
+                required={
+                    required
+                }
+                className="h-12 w-full rounded-xl border border-white/10 bg-[#050914] px-4 outline-none transition placeholder:text-white/20 focus:border-[#00E5FF]/60"
+            />
+
+        </div>
     );
 }

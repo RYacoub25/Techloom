@@ -23,6 +23,14 @@ export default function AdminNavLinks({
             href: "/admin/lessons",
         },
         {
+            label: "Students",
+            href: "/admin/students",
+        },
+        {
+            label: "Analytics",
+            href: "/admin/analytics",
+        },
+        {
             label: "Payments & Access",
             href: "/admin/access",
         },
@@ -31,11 +39,16 @@ export default function AdminNavLinks({
             href: "/admin/grading",
             badge: pendingGradingCount,
         },
+        {
+            href: "/admin/admins",
+            label: "Admins",
+        }
+
     ];
 
 
     return (
-        <nav className="hidden items-center gap-1 lg:flex">
+        <nav className="hidden items-center gap-1 xl:flex">
 
             {links.map((link) => {
 
@@ -49,7 +62,7 @@ export default function AdminNavLinks({
                     <Link
                         key={link.href}
                         href={link.href}
-                        className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition ${active
+                        className={`flex items-center gap-2 rounded-xl px-2.5 py-2.5 text-sm font-medium transition ${active
                             ? "bg-white/[0.07] text-white"
                             : "text-white/45 hover:bg-white/[0.04] hover:text-white"
                             }`}

@@ -802,10 +802,7 @@ export default function HomeworkManager({
             }));
 
 
-        const {
-            data: homeworkId,
-            error,
-        } = await supabase.rpc(
+        const { error } = await supabase.rpc(
             "save_homework_builder",
             {
                 p_homework_id:

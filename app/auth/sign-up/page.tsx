@@ -1,296 +1,889 @@
 "use client";
 
-import { FormEvent, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import TechloomLogo from "@/components/techloom-logo";
+
+import {
+  useMemo,
+  useState,
+} from "react";
+
+import {
+  useRouter,
+} from "next/navigation";
+
+import TechloomLogo
+  from "@/components/techloom-logo";
+
+import {
+  createClient,
+} from "@/lib/supabase/client";
+
+import {
+  formatEgyptPhone,
+  normalizeEgyptPhone,
+  phoneToDevEmail,
+} from "@/lib/phone";
+
 
 export default function SignUpPage() {
-  const router = useRouter();
-  const supabase = createClient();
 
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const router =
+    useRouter();
 
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [checkEmail, setCheckEmail] = useState(false);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const supabase =
+    useMemo(
+      () => createClient(),
+      []
+    );
 
-    setError("");
 
-    if (!fullName.trim()) {
-      setError("Please enter your full name.");
+  const [
+    phone,
+    setPhone,
+  ] = useState("");
+
+
+  const [
+    password,
+    setPassword,
+  ] = useState("");
+
+
+  const [
+    confirmPassword,
+    setConfirmPassword,
+  ] = useState("");
+
+
+  const [
+    otp,
+    setOtp,
+  ] = useState("");
+
+
+  const [
+    otpSent,
+    setOtpSent,
+  ] = useState(false);
+
+
+  const [
+    normalizedPhone,
+    setNormalizedPhone,
+  ] = useState<
+    string | null
+  >(null);
+
+
+  const [
+    loading,
+    setLoading,
+  ] = useState(false);
+
+
+  const [
+    error,
+    setError,
+  ] = useState<
+    string | null
+  >(null);
+
+
+  const [
+    message,
+    setMessage,
+  ] = useState<
+    string | null
+  >(null);
+
+
+  // =====================================================
+  // SEND FAKE VERIFICATION CODE
+  // =====================================================
+
+  async function sendVerificationCode() {
+
+    if (loading) {
       return;
     }
 
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
+
+    setError(null);
+    setMessage(null);
+
+
+    const normalized =
+      normalizeEgyptPhone(
+        phone
+      );
+
+
+    if (!normalized) {
+
+      setError(
+        "Enter a valid Egyptian mobile number."
+      );
+
       return;
     }
 
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+
+    if (
+      password.length < 8
+    ) {
+
+      setError(
+        "Password must be at least 8 characters."
+      );
+
       return;
     }
+
+
+    if (
+      password !==
+      confirmPassword
+    ) {
+
+      setError(
+        "Passwords do not match."
+      );
+
+      return;
+    }
+
 
     setLoading(true);
 
-    const { data, error: signUpError } =
+
+    /*
+     * DEV MODE
+     *
+     * Check duplicate phone BEFORE
+     * showing the verification screen.
+     *
+     * NO SMS is sent here.
+     * NO Supabase phone signup is used.
+     */
+
+    const {
+      data: available,
+      error: checkError,
+    } = await supabase.rpc(
+      "is_phone_available_dev",
+      {
+        p_phone:
+          normalized,
+      }
+    );
+
+
+    if (checkError) {
+
+      console.error(
+        "Phone availability check failed:",
+        checkError
+      );
+
+
+      setError(
+        "Could not check this mobile number. Please try again."
+      );
+
+      setLoading(false);
+
+      return;
+    }
+
+
+    if (!available) {
+
+      setError(
+        "This mobile number already has a Techloom account."
+      );
+
+      setLoading(false);
+
+      return;
+    }
+
+
+    /*
+     * Fake OTP.
+     */
+
+    setNormalizedPhone(
+      normalized
+    );
+
+
+    setOtpSent(
+      true
+    );
+
+
+    setMessage(
+      "Development verification code: 1234"
+    );
+
+
+    setLoading(false);
+  }
+
+
+  // =====================================================
+  // VERIFY FAKE OTP + CREATE ACCOUNT
+  // =====================================================
+
+  async function verifyCode() {
+
+    if (
+      loading ||
+      !normalizedPhone
+    ) {
+      return;
+    }
+
+
+    setError(null);
+    setMessage(null);
+
+
+    if (
+      otp.trim() !==
+      "1234"
+    ) {
+
+      setError(
+        "The verification code is incorrect."
+      );
+
+      return;
+    }
+
+
+    setLoading(true);
+
+
+    /*
+     * DEV AUTH
+     *
+     * Supabase Email Auth stays behind the
+     * scenes while the user experiences
+     * phone-first authentication.
+     */
+
+    const internalEmail =
+      phoneToDevEmail(
+        normalizedPhone
+      );
+
+
+    const {
+      data: signUpData,
+      error: signUpError,
+    } =
       await supabase.auth.signUp({
-        email: email.trim(),
+        email:
+          internalEmail,
+
         password,
+
         options: {
           data: {
-            full_name: fullName.trim(),
+            signup_phone:
+              normalizedPhone,
+
+            auth_mode:
+              "fake_phone_dev",
           },
         },
       });
 
-    setLoading(false);
 
     if (signUpError) {
-      setError(signUpError.message);
+
+      console.error(
+        "Dev signup error:",
+        signUpError
+      );
+
+
+      const errorMessage =
+        signUpError.message
+          .toLowerCase();
+
+
+      if (
+        errorMessage.includes(
+          "already registered"
+        ) ||
+        errorMessage.includes(
+          "already exists"
+        ) ||
+        errorMessage.includes(
+          "user already"
+        )
+      ) {
+
+        setError(
+          "This mobile number already has a Techloom account."
+        );
+
+      } else {
+
+        setError(
+          signUpError.message
+        );
+
+      }
+
+
+      setLoading(false);
+
       return;
     }
 
-    /*
-      If email confirmations are disabled,
-      Supabase gives us a session immediately.
-    */
-    if (data.session) {
-      router.push("/auth/onboarding");
-      router.refresh();
+
+    if (
+      !signUpData.user
+    ) {
+
+      setError(
+        "Could not create your account."
+      );
+
+      setLoading(false);
+
       return;
     }
 
+
     /*
-      With email confirmation enabled,
-      wait for the student to verify.
-    */
-    setCheckEmail(true);
+     * IMPORTANT:
+     *
+     * For this development fake OTP flow
+     * we deliberately leave:
+     *
+     * phone_verified_at = NULL
+     *
+     * because 1234 is not real verification.
+     */
+
+    const {
+      error: profileError,
+    } = await supabase.rpc(
+      "set_my_dev_signup_phone",
+      {
+        p_phone:
+          normalizedPhone,
+      }
+    );
+
+
+    if (profileError) {
+
+      console.error(
+        "Profile phone save error:",
+        profileError
+      );
+
+
+      setError(
+        "Account created, but we could not finish your profile."
+      );
+
+      setLoading(false);
+
+      return;
+    }
+
+
+    setLoading(false);
+
+
+    router.replace(
+      "/auth/onboarding"
+    );
+
+
+    router.refresh();
   }
 
-  if (checkEmail) {
-    return (
-      <main className="min-h-screen bg-[#050914] text-white">
-        <div className="mx-auto flex min-h-screen max-w-xl items-center px-6">
-          <div className="w-full rounded-3xl border border-white/10 bg-[#0b1020] p-8 shadow-2xl">
-            <TechloomLogo />
 
-            <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#00E5FF]/10 text-3xl">
-              ✉
-            </div>
+  // =====================================================
+  // RESEND FAKE CODE
+  // =====================================================
 
-            <h1 className="text-3xl font-semibold">
-              Check your email
-            </h1>
+  function resendCode() {
 
-            <p className="mt-3 leading-7 text-white/60">
-              We sent a confirmation link to
-            </p>
+    if (
+      loading ||
+      !normalizedPhone
+    ) {
+      return;
+    }
 
-            <p className="mt-1 font-medium text-[#00E5FF]">
-              {email}
-            </p>
 
-            <p className="mt-6 leading-7 text-white/60">
-              Confirm your email, then sign in to finish your
-              Techloom student profile.
-            </p>
+    setError(null);
 
-            <Link
-              href="/auth/login"
-              className="mt-8 flex h-12 items-center justify-center rounded-xl bg-gradient-to-r from-[#00E5FF] to-[#7A5CFF] font-semibold text-[#050914] transition hover:opacity-90"
-            >
-              Continue to login
-            </Link>
-          </div>
-        </div>
-      </main>
+
+    /*
+     * DEV MODE:
+     * no SMS provider yet.
+     */
+
+    setMessage(
+      "Development verification code: 1234"
     );
   }
 
+
+  // =====================================================
+  // CHANGE PHONE
+  // =====================================================
+
+  function changePhone() {
+
+    setOtpSent(
+      false
+    );
+
+
+    setOtp("");
+
+
+    setNormalizedPhone(
+      null
+    );
+
+
+    setError(null);
+    setMessage(null);
+  }
+
+
+  // =====================================================
+  // UI
+  // =====================================================
+
   return (
-    <main className="min-h-screen bg-[#050914] text-white">
-      <div className="grid min-h-screen lg:grid-cols-2">
+    <main className="flex min-h-screen items-center justify-center bg-[#050914] px-5 py-10 text-white">
 
-        {/* LEFT BRAND SIDE */}
+      <div className="pointer-events-none fixed left-1/2 top-0 h-[450px] w-[650px] -translate-x-1/2 rounded-full bg-[#7A5CFF]/10 blur-[170px]" />
 
-        <section className="relative hidden overflow-hidden border-r border-white/10 lg:flex lg:flex-col lg:justify-between lg:p-14">
 
-          <div className="absolute -left-40 top-1/3 h-96 w-96 rounded-full bg-[#C6FF00]/10 blur-[120px]" />
+      <div className="relative w-full max-w-md">
 
-          <div className="absolute right-0 top-20 h-96 w-96 rounded-full bg-[#7A5CFF]/10 blur-[130px]" />
+        {/* LOGO */}
 
-          <div className="relative">
-            <TechloomLogo />
+        <div className="mb-8 flex justify-center">
 
-            <div className="mt-2 text-sm tracking-[0.2em] text-white/40">
-              WHERE TECH MEETS CREATIVITY.
-            </div>
-          </div>
+          <TechloomLogo />
 
-          <div className="relative max-w-xl">
-            <div className="mb-6 inline-flex rounded-full border border-[#00E5FF]/20 bg-[#00E5FF]/5 px-4 py-2 text-sm text-[#00E5FF]">
-              Programming • البكالوريا المصرية
-            </div>
+        </div>
 
-            <h2 className="text-6xl font-semibold leading-[1.05]">
-              Learn.
-              <br />
-              Build.
-              <br />
 
-              <span className="bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] bg-clip-text text-transparent">
-                Create.
-              </span>
-            </h2>
+        <div className="rounded-[30px] border border-white/10 bg-[#0b1020] p-6 shadow-2xl sm:p-8">
 
-            <p className="mt-8 max-w-lg text-lg leading-8 text-white/55">
-              Programming with Eng. Hakim Magdy for second
-              secondary students.
-            </p>
-          </div>
+          {!otpSent ? (
 
-          <p className="relative text-sm text-white/30">
-            Skills today. Impact tomorrow.
-          </p>
-        </section>
-
-        {/* FORM */}
-
-        <section className="flex items-center justify-center px-6 py-12 sm:px-10">
-          <div className="w-full max-w-md">
-
-            <div className="mb-10 lg:hidden">
-              <TechloomLogo />
-            </div>
-
-            <div className="mb-8">
-              <p className="mb-3 text-sm font-medium text-[#00E5FF]">
-                START LEARNING
-              </p>
-
-              <h1 className="text-4xl font-semibold">
-                Create your account
-              </h1>
-
-              <p className="mt-3 text-white/50">
-                Join Eng. Hakim Magdy's Programming course.
-              </p>
-            </div>
-
-            <form
-              onSubmit={handleSubmit}
-              className="space-y-5"
-            >
-              <div>
-                <label className="mb-2 block text-sm text-white/70">
-                  Full name
-                </label>
-
-                <input
-                  value={fullName}
-                  onChange={(e) =>
-                    setFullName(e.target.value)
-                  }
-                  required
-                  autoComplete="name"
-                  placeholder="Ahmed Mohamed Hassan"
-                  className="h-12 w-full rounded-xl border border-white/10 bg-[#0b1020] px-4 outline-none transition placeholder:text-white/20 focus:border-[#00E5FF]"
-                />
-              </div>
+            <>
+              {/* =====================================
+                  CREATE ACCOUNT
+              ===================================== */}
 
               <div>
-                <label className="mb-2 block text-sm text-white/70">
-                  Email address
-                </label>
 
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) =>
-                    setEmail(e.target.value)
-                  }
-                  required
-                  autoComplete="email"
-                  placeholder="ahmed@example.com"
-                  className="h-12 w-full rounded-xl border border-white/10 bg-[#0b1020] px-4 outline-none transition placeholder:text-white/20 focus:border-[#00E5FF]"
-                />
+                <p className="text-xs font-semibold tracking-[0.2em] text-[#7A5CFF]">
+                  CREATE ACCOUNT
+                </p>
+
+
+                <h1 className="mt-3 text-3xl font-semibold">
+                  Join Techloom
+                </h1>
+
+
+                <p className="mt-3 text-sm leading-6 text-white/35">
+                  Your mobile number will be your
+                  Techloom account ID.
+                </p>
+
               </div>
 
-              <div>
-                <label className="mb-2 block text-sm text-white/70">
-                  Password
+
+              <div className="mt-8 space-y-5">
+
+                {/* PHONE */}
+
+                <label className="block">
+
+                  <span className="text-xs text-white/40">
+                    Mobile number
+                  </span>
+
+
+                  <div className="mt-2 flex min-h-12 overflow-hidden rounded-xl border border-white/10 bg-[#050914] focus-within:border-[#7A5CFF]/50">
+
+                    <div className="flex items-center border-r border-white/10 px-4 text-sm text-white/35">
+                      🇪🇬 +2
+                    </div>
+
+
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      value={
+                        phone
+                      }
+                      onChange={(
+                        event
+                      ) =>
+                        setPhone(
+                          event.target.value
+                        )
+                      }
+                      placeholder="01012345678"
+                      autoComplete="tel"
+                      className="min-w-0 flex-1 bg-transparent px-4 text-sm text-white outline-none placeholder:text-white/15"
+                    />
+
+                  </div>
+
+
+                  <p className="mt-2 text-xs text-white/20">
+                    Example: 01012345678
+                  </p>
+
                 </label>
 
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) =>
-                    setPassword(e.target.value)
-                  }
-                  required
-                  autoComplete="new-password"
-                  placeholder="At least 8 characters"
-                  className="h-12 w-full rounded-xl border border-white/10 bg-[#0b1020] px-4 outline-none transition placeholder:text-white/20 focus:border-[#7A5CFF]"
-                />
-              </div>
 
-              <div>
-                <label className="mb-2 block text-sm text-white/70">
-                  Confirm password
+                {/* PASSWORD */}
+
+                <label className="block">
+
+                  <span className="text-xs text-white/40">
+                    Password
+                  </span>
+
+
+                  <input
+                    type="password"
+                    value={
+                      password
+                    }
+                    onChange={(
+                      event
+                    ) =>
+                      setPassword(
+                        event.target.value
+                      )
+                    }
+                    autoComplete="new-password"
+                    placeholder="At least 8 characters"
+                    className="mt-2 min-h-12 w-full rounded-xl border border-white/10 bg-[#050914] px-4 text-sm outline-none transition placeholder:text-white/15 focus:border-[#7A5CFF]/50"
+                  />
+
                 </label>
 
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) =>
-                    setConfirmPassword(e.target.value)
-                  }
-                  required
-                  autoComplete="new-password"
-                  placeholder="Repeat your password"
-                  className="h-12 w-full rounded-xl border border-white/10 bg-[#0b1020] px-4 outline-none transition placeholder:text-white/20 focus:border-[#7A5CFF]"
-                />
+
+                {/* CONFIRM PASSWORD */}
+
+                <label className="block">
+
+                  <span className="text-xs text-white/40">
+                    Confirm password
+                  </span>
+
+
+                  <input
+                    type="password"
+                    value={
+                      confirmPassword
+                    }
+                    onChange={(
+                      event
+                    ) =>
+                      setConfirmPassword(
+                        event.target.value
+                      )
+                    }
+                    autoComplete="new-password"
+                    placeholder="Repeat your password"
+                    className="mt-2 min-h-12 w-full rounded-xl border border-white/10 bg-[#050914] px-4 text-sm outline-none transition placeholder:text-white/15 focus:border-[#7A5CFF]/50"
+                  />
+
+                </label>
+
               </div>
+
+
+              {/* ERROR */}
 
               {error && (
-                <div className="rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300">
-                  {error}
-                </div>
+
+                <ErrorBox
+                  text={
+                    error
+                  }
+                />
+
               )}
 
+
+              {/* MESSAGE */}
+
+              {message && (
+
+                <SuccessBox
+                  text={
+                    message
+                  }
+                />
+
+              )}
+
+
+              {/* SEND */}
+
               <button
-                disabled={loading}
-                className="h-12 w-full rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] font-semibold text-[#050914] transition hover:opacity-90 disabled:opacity-50"
+                type="button"
+                disabled={
+                  loading
+                }
+                onClick={() =>
+                  void sendVerificationCode()
+                }
+                className="mt-7 min-h-12 w-full rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] px-5 text-sm font-semibold text-[#050914] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
+
+                {loading
+                  ? "Checking..."
+                  : "Send verification code"}
+
+              </button>
+
+
+              <p className="mt-6 text-center text-sm text-white/30">
+
+                Already have an account?{" "}
+
+                <Link
+                  href="/auth/login"
+                  className="font-medium text-[#00E5FF]"
+                >
+                  Log in
+                </Link>
+
+              </p>
+
+            </>
+
+          ) : (
+
+            <>
+              {/* =====================================
+                  VERIFY MOBILE
+              ===================================== */}
+
+              <div>
+
+                <p className="text-xs font-semibold tracking-[0.2em] text-[#00E5FF]">
+                  VERIFY MOBILE
+                </p>
+
+
+                <h1 className="mt-3 text-3xl font-semibold">
+                  Verify your mobile
+                </h1>
+
+
+                <p className="mt-3 text-sm leading-6 text-white/35">
+                  Enter the verification code for
+                </p>
+
+
+                <p className="mt-2 font-semibold text-white">
+
+                  {normalizedPhone
+                    ? formatEgyptPhone(
+                      normalizedPhone
+                    )
+                    : phone}
+
+                </p>
+
+
+                <button
+                  type="button"
+                  onClick={
+                    changePhone
+                  }
+                  className="mt-2 text-xs font-medium text-[#A99AFF]"
+                >
+                  Change mobile number
+                </button>
+
+              </div>
+
+
+              {/* OTP */}
+
+              <div className="mt-8">
+
+                <label className="block">
+
+                  <span className="text-xs text-white/40">
+                    Verification code
+                  </span>
+
+
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={
+                      otp
+                    }
+                    onChange={(
+                      event
+                    ) =>
+                      setOtp(
+                        event.target.value
+                          .replace(
+                            /\D/g,
+                            ""
+                          )
+                          .slice(
+                            0,
+                            4
+                          )
+                      )
+                    }
+                    autoComplete="one-time-code"
+                    placeholder="1234"
+                    className="mt-2 min-h-14 w-full rounded-xl border border-white/10 bg-[#050914] px-4 text-center font-mono text-2xl tracking-[0.4em] outline-none transition placeholder:text-white/10 focus:border-[#00E5FF]/50"
+                  />
+
+                </label>
+
+              </div>
+
+
+              {/* ERROR */}
+
+              {error && (
+
+                <ErrorBox
+                  text={
+                    error
+                  }
+                />
+
+              )}
+
+
+              {/* DEV CODE */}
+
+              {message && (
+
+                <SuccessBox
+                  text={
+                    message
+                  }
+                />
+
+              )}
+
+
+              {/* VERIFY */}
+
+              <button
+                type="button"
+                disabled={
+                  loading
+                }
+                onClick={() =>
+                  void verifyCode()
+                }
+                className="mt-7 min-h-12 w-full rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] px-5 text-sm font-semibold text-[#050914] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+
                 {loading
                   ? "Creating account..."
-                  : "Create account"}
+                  : "Verify & Continue"}
+
               </button>
-            </form>
 
-            <p className="mt-8 text-center text-sm text-white/40">
-              Already have an account?{" "}
 
-              <Link
-                href="/auth/login"
-                className="font-medium text-[#00E5FF]"
-              >
-                Sign in
-              </Link>
-            </p>
-          </div>
-        </section>
+              <div className="mt-5 text-center">
+
+                <p className="text-xs text-white/25">
+                  Didn&apos;t receive the code?
+                </p>
+
+
+                <button
+                  type="button"
+                  disabled={
+                    loading
+                  }
+                  onClick={
+                    resendCode
+                  }
+                  className="mt-2 text-sm font-medium text-[#00E5FF] disabled:opacity-40"
+                >
+                  Resend verification code
+                </button>
+
+              </div>
+
+            </>
+
+          )}
+
+        </div>
 
       </div>
+
     </main>
+  );
+}
+
+
+// =====================================================
+// ERROR BOX
+// =====================================================
+
+function ErrorBox({
+  text,
+}: {
+  text: string;
+}) {
+
+  return (
+    <div className="mt-5 rounded-xl border border-red-400/20 bg-red-400/[0.06] px-4 py-3 text-sm text-red-300">
+      {text}
+    </div>
+  );
+}
+
+
+// =====================================================
+// SUCCESS BOX
+// =====================================================
+
+function SuccessBox({
+  text,
+}: {
+  text: string;
+}) {
+
+  return (
+    <div className="mt-5 rounded-xl border border-[#C6FF00]/15 bg-[#C6FF00]/[0.04] px-4 py-3 text-sm text-[#C6FF00]">
+      {text}
+    </div>
   );
 }

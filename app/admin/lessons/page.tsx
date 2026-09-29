@@ -21,15 +21,17 @@ export default async function AdminLessonsPage() {
           title,
           description,
           lesson_number,
+          curriculum_code,
+          unit_number,
+          unit_title,
           estimated_duration_minutes,
           price_piasters,
           is_free,
           is_published
         `)
             .eq("course_id", course.id)
-            .order("lesson_number", {
-                ascending: true,
-            })
+            .order("unit_number", { ascending: true, nullsFirst: false })
+            .order("lesson_number", { ascending: true })
         : { data: [] };
 
     return (
@@ -84,6 +86,12 @@ export default async function AdminLessonsPage() {
                                         : "DRAFT"}
                                 </span>
                             </div>
+
+                            <p className="mt-2 text-xs font-medium tracking-wide text-[#00E5FF]/70">
+                                Unit {lesson.unit_number ?? "—"}
+                                {lesson.unit_title ? ` · ${lesson.unit_title}` : ""}
+                                {lesson.curriculum_code ? ` · ${lesson.curriculum_code}` : ""}
+                            </p>
 
                             {lesson.description && (
                                 <p className="mt-2 max-w-2xl text-sm text-white/40">
