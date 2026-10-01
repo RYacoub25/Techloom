@@ -42,6 +42,7 @@ export default async function QuizzesPage({
 
     const {
         data: quiz,
+        error: quizError,
     } = await supabase
         .from("quizzes")
         .select(`
@@ -59,6 +60,16 @@ export default async function QuizzesPage({
         .eq("is_published", true)
         .maybeSingle();
 
+    if (quizError) {
+        console.error(
+            "Could not load quiz:",
+            quizError
+        );
+
+        throw new Error(
+            "Unable to load this quiz right now."
+        );
+    }
 
     if (!quiz) {
         redirect("/quizzes");
@@ -67,6 +78,7 @@ export default async function QuizzesPage({
 
     const {
         data: attempts,
+        error: attemptsError,
     } = await supabase
         .from("quiz_attempts")
         .select(`
@@ -94,6 +106,37 @@ export default async function QuizzesPage({
             }
         );
 
+    if (attemptsError) {
+        console.error(
+            "Could not load quiz attempts:",
+            attemptsError
+        );
+
+        throw new Error(
+            "Unable to load your quiz attempts right now."
+        );
+    }
+
+    if (
+        !Array.isArray(attempts) ||
+        attempts.some(
+            (attempt) =>
+                typeof attempt.id !== "string" ||
+                typeof attempt.attempt_number !==
+                    "number" ||
+                typeof attempt.status !== "string"
+        )
+    ) {
+        console.error(
+            "Quiz attempts response was incomplete:",
+            attempts
+        );
+
+        throw new Error(
+            "The quiz attempts data was incomplete."
+        );
+    }
+
 
     return (
         <main className="min-h-screen bg-[#050914] text-white">
@@ -106,7 +149,7 @@ export default async function QuizzesPage({
                 <QuizStartScreen
                     quiz={quiz}
                     attempts={
-                        attempts ?? []
+                        attempts
                     }
                 />
 

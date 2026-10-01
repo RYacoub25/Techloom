@@ -1,9 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import TechloomLogo from "@/components/techloom-logo";
-import { LogoutButton } from "@/components/logout-button";
-import NotificationBell from "@/components/notification-bell";
 import StudentHeader from "@/components/student-header";
 
 export const instant = false;
@@ -27,11 +24,24 @@ export default async function ProgrammingPage() {
     // PROFILE
     // -----------------------------------------------------
 
-    const { data: profile } = await supabase
+    const {
+        data: profile,
+        error: profileError,
+    } = await supabase
         .from("profiles")
         .select("full_name, role, onboarding_completed")
         .eq("id", user.id)
         .single();
+
+    if (profileError) {
+        console.error(
+            "Could not load programming profile:",
+            profileError
+        );
+        throw new Error(
+            "Unable to load your profile right now."
+        );
+    }
 
     if (!profile) {
         redirect("/auth/login");
@@ -50,11 +60,24 @@ export default async function ProgrammingPage() {
     // COURSE
     // -----------------------------------------------------
 
-    const { data: course } = await supabase
+    const {
+        data: course,
+        error: courseError,
+    } = await supabase
         .from("courses")
         .select("id, title, description")
         .eq("slug", "programming-baccalaureate")
         .single();
+
+    if (courseError) {
+        console.error(
+            "Could not load programming course:",
+            courseError
+        );
+        throw new Error(
+            "Unable to load the programming course right now."
+        );
+    }
 
     if (!course) {
         return (
@@ -71,7 +94,10 @@ export default async function ProgrammingPage() {
     // Only published lessons appear in student curriculum
     // -----------------------------------------------------
 
-    const { data: lessons } = await supabase
+    const {
+        data: lessons,
+        error: lessonsError,
+    } = await supabase
         .from("lessons")
         .select(`
       id,
@@ -91,6 +117,16 @@ export default async function ProgrammingPage() {
         .eq("is_published", true)
         .order("lesson_number");
 
+    if (lessonsError) {
+        console.error(
+            "Could not load programming lessons:",
+            lessonsError
+        );
+        throw new Error(
+            "Unable to load the programming lessons right now."
+        );
+    }
+
     const lessonList = lessons ?? [];
 
     // -----------------------------------------------------
@@ -98,17 +134,51 @@ export default async function ProgrammingPage() {
     // -----------------------------------------------------
 
     let purchasedLessonIds = new Set<string>();
+    let progressByLessonId = new Map<string, {
+        progress_percent: number;
+        completed_at: string | null;
+    }>();
 
     if (!isAdmin) {
-        const { data: purchases } = await supabase
-            .from("purchases")
-            .select("lesson_id")
-            .eq("student_id", user.id);
+        const [
+            { data: purchases, error: purchasesError },
+            { data: progress, error: progressError },
+        ] = await Promise.all([
+            supabase
+                .from("purchases")
+                .select("lesson_id")
+                .eq("student_id", user.id),
+            supabase
+                .from("lesson_progress")
+                .select("lesson_id, progress_percent, completed_at")
+                .eq("student_id", user.id)
+                .in("lesson_id", lessonList.map((lesson) => lesson.id)),
+        ]);
+
+        if (purchasesError || progressError) {
+            console.error(
+                "Could not load programming access or progress:",
+                purchasesError ?? progressError
+            );
+            throw new Error(
+                "Unable to load your course access and progress right now."
+            );
+        }
 
         purchasedLessonIds = new Set(
             (purchases ?? []).map(
                 (purchase) => purchase.lesson_id
             )
+        );
+
+        progressByLessonId = new Map(
+            (progress ?? []).map((item) => [
+                item.lesson_id,
+                {
+                    progress_percent: Math.min(100, Math.max(0, Number(item.progress_percent) || 0)),
+                    completed_at: item.completed_at,
+                },
+            ])
         );
     }
 
@@ -281,6 +351,14 @@ export default async function ProgrammingPage() {
                                             lesson.is_free ||
                                             purchased;
 
+                                        const progress =
+                                            progressByLessonId.get(lesson.id);
+                                        const completed =
+                                            Boolean(progress?.completed_at);
+                                        const inProgress =
+                                            !completed &&
+                                            Boolean(progress && progress.progress_percent > 0);
+
                                         const price =
                                             lesson.price_piasters /
                                             100;
@@ -319,6 +397,12 @@ export default async function ProgrammingPage() {
                                                                     </span>
                                                                 )}
 
+                                                                {completed && (
+                                                                    <span className="rounded-full bg-[#C6FF00]/10 px-3 py-1 text-[11px] font-semibold text-[#C6FF00]">
+                                                                        COMPLETED
+                                                                    </span>
+                                                                )}
+
                                                             </div>
 
                                                             {lesson.description && (
@@ -335,6 +419,21 @@ export default async function ProgrammingPage() {
                                                                     minutes
                                                                 </p>
                                                             )}
+
+                                                            {inProgress && (
+                                                                <div className="mt-3 max-w-xs">
+                                                                    <div className="flex items-center justify-between text-[11px] text-white/35">
+                                                                        <span>Video progress</span>
+                                                                        <span>{Math.round(progress?.progress_percent ?? 0)}%</span>
+                                                                    </div>
+                                                                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                                                                        <div
+                                                                            className="h-full rounded-full bg-gradient-to-r from-[#00E5FF] to-[#7A5CFF]"
+                                                                            style={{ width: `${progress?.progress_percent ?? 0}%` }}
+                                                                        />
+                                                                    </div>
+                                                                </div>
+                                                            )}
                                                         </div>
                                                     </div>
 
@@ -346,7 +445,9 @@ export default async function ProgrammingPage() {
                                                                 href={`/lessons/${lesson.slug}`}
                                                                 className="inline-flex h-11 items-center justify-center rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] px-6 text-sm font-semibold text-[#050914]"
                                                             >
-                                                                {purchased
+                                                                {completed
+                                                                    ? "Review lesson →"
+                                                                    : purchased || inProgress
                                                                     ? "Continue lesson →"
                                                                     : "Start lesson →"}
                                                             </Link>
@@ -355,7 +456,7 @@ export default async function ProgrammingPage() {
                                                                 href={`/lessons/${lesson.slug}`}
                                                                 className="inline-flex h-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 px-6 text-sm font-medium text-white/60 transition hover:border-[#7A5CFF]/30 hover:text-white"
                                                             >
-                                                                🔒 Unlock •{" "}
+                                                                🔒 Payment instructions •{" "}
                                                                 {price.toLocaleString(
                                                                     "en-EG"
                                                                 )}{" "}

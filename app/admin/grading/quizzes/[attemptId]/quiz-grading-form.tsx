@@ -185,10 +185,28 @@ export default function QuizGradingForm({
         +
         manualScore;
 
+    const autoScore =
+        Number(
+            data.attempt.auto_score ??
+            0
+        );
+
 
     async function publishGrade() {
 
         setError(null);
+
+        if (
+            !Number.isFinite(autoScore) ||
+            autoScore < 0 ||
+            autoScore >
+            Number(data.quiz.max_score)
+        ) {
+            setError(
+                "The automatic quiz score is invalid. Refresh the page and try again."
+            );
+            return;
+        }
 
 
         for (
@@ -265,6 +283,7 @@ export default function QuizGradingForm({
 
 
         const {
+            data: gradingResult,
             error:
             gradingError,
         } = await supabase.rpc(
@@ -289,6 +308,17 @@ export default function QuizGradingForm({
 
             return;
 
+        }
+
+        if (
+            gradingResult !== null &&
+            typeof gradingResult !== "object"
+        ) {
+            setError(
+                "The grading response was incomplete. Please try again."
+            );
+            setSaving(false);
+            return;
         }
 
 

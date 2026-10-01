@@ -34,12 +34,18 @@ export default async function GradeSubmissionPage({
     );
 
 
-    if (error || !data) {
+    if (error) {
         console.error(
             "Could not load submission:",
             error
         );
 
+        throw new Error(
+            "Unable to load this submission for grading right now."
+        );
+    }
+
+    if (!data) {
         notFound();
     }
 

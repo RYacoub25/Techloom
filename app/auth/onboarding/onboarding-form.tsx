@@ -13,6 +13,10 @@ import {
     createClient,
 } from "@/lib/supabase/client";
 
+import {
+    normalizeEgyptPhone,
+} from "@/lib/phone";
+
 import TechloomLogo
     from "@/components/techloom-logo";
 
@@ -32,7 +36,6 @@ type Profile = {
     referral_source: string | null;
 
     phone: string | null;
-    phone_verified_at: string | null;
 
     onboarding_completed: boolean;
 } | null;
@@ -279,6 +282,12 @@ export default function OnboardingForm({
 
         }
 
+        if (!city.trim()) {
+            setError(
+                "Enter your city or area."
+            );
+            return;
+        }
 
         if (
             !governorate
@@ -292,6 +301,24 @@ export default function OnboardingForm({
 
         }
 
+        if (!guardianName.trim()) {
+            setError(
+                "Enter the guardian's name."
+            );
+            return;
+        }
+
+        const normalizedGuardianPhone =
+            normalizeEgyptPhone(
+                guardianPhone
+            );
+
+        if (!normalizedGuardianPhone) {
+            setError(
+                "Enter a valid Egyptian guardian mobile number."
+            );
+            return;
+        }
 
         setLoading(true);
 
@@ -326,7 +353,7 @@ export default function OnboardingForm({
                     guardianName.trim(),
 
                 p_guardian_phone:
-                    guardianPhone.trim(),
+                    normalizedGuardianPhone,
 
                 p_referral_source:
                     referralSource,
@@ -519,6 +546,7 @@ export default function OnboardingForm({
                                         setFullName
                                     }
                                     placeholder="Ahmed Mohamed Hassan"
+                                    autoComplete="name"
                                     required
                                 />
 
@@ -533,6 +561,7 @@ export default function OnboardingForm({
                                     }
                                     placeholder="ahmed@example.com"
                                     type="email"
+                                    autoComplete="email"
                                     required
                                 />
 
@@ -554,6 +583,7 @@ export default function OnboardingForm({
                                     setSchoolName
                                 }
                                 placeholder="Your school"
+                                autoComplete="organization"
                                 required
                             />
 
@@ -618,6 +648,7 @@ export default function OnboardingForm({
                                         setCity
                                     }
                                     placeholder="New Cairo"
+                                    autoComplete="address-level2"
                                     required
                                 />
 
@@ -644,6 +675,7 @@ export default function OnboardingForm({
                                             setGuardianName
                                         }
                                         placeholder="Mohamed Hassan"
+                                        autoComplete="name"
                                         required
                                     />
 
@@ -658,6 +690,7 @@ export default function OnboardingForm({
                                         }
                                         placeholder="01xxxxxxxxx"
                                         type="tel"
+                                        autoComplete="tel"
                                         required
                                     />
 
@@ -895,6 +928,7 @@ function Field({
     value,
     onChange,
     placeholder,
+    autoComplete,
     required = false,
     type = "text",
 }: {
@@ -906,6 +940,8 @@ function Field({
         void;
 
     placeholder?: string;
+
+    autoComplete?: string;
 
     required?: boolean;
 
@@ -937,6 +973,9 @@ function Field({
                 placeholder={
                     placeholder
                 }
+                autoComplete={
+                    autoComplete
+                }
                 required={
                     required
                 }
@@ -959,7 +998,11 @@ function ErrorBox({
 }) {
 
     return (
-        <div className="rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300">
+        <div
+            role="alert"
+            aria-live="polite"
+            className="rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300"
+        >
             {error}
         </div>
     );

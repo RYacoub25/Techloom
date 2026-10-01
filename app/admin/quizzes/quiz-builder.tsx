@@ -580,6 +580,49 @@ export default function QuizBuilder({
             return;
         }
 
+        const parsedTimeLimit =
+            timeLimit.trim() === ""
+                ? null
+                : Number(timeLimit);
+
+        if (
+            parsedTimeLimit !== null &&
+            (!Number.isFinite(parsedTimeLimit) ||
+                parsedTimeLimit <= 0)
+        ) {
+            setError(
+                "Time limit must be a positive number of minutes."
+            );
+            return;
+        }
+
+        const parsedMaxAttempts =
+            Number(maxAttempts);
+
+        if (
+            !Number.isInteger(parsedMaxAttempts) ||
+            parsedMaxAttempts <= 0
+        ) {
+            setError(
+                "Maximum attempts must be a positive whole number."
+            );
+            return;
+        }
+
+        const parsedPassPercent =
+            Number(passPercent);
+
+        if (
+            !Number.isFinite(parsedPassPercent) ||
+            parsedPassPercent < 0 ||
+            parsedPassPercent > 100
+        ) {
+            setError(
+                "Passing percentage must be between 0 and 100."
+            );
+            return;
+        }
+
 
         for (
             let index = 0;
@@ -608,8 +651,10 @@ export default function QuizBuilder({
 
 
             if (
-                question.points <=
-                0
+                !Number.isFinite(
+                    Number(question.points)
+                ) ||
+                Number(question.points) <= 0
             ) {
 
                 setError(
@@ -663,6 +708,30 @@ export default function QuizBuilder({
                     return;
                 }
 
+                if (
+                    validOptions.filter(
+                        (option) =>
+                            option.is_correct
+                    ).length !== 1
+                ) {
+                    setError(
+                        `Question ${index + 1} must have exactly one correct answer.`
+                    );
+                    return;
+                }
+
+            }
+
+            if (
+                question.question_type ===
+                "true_false" &&
+                typeof question.correct_boolean !==
+                    "boolean"
+            ) {
+                setError(
+                    `Question ${index + 1} needs a correct True/False answer.`
+                );
+                return;
             }
 
         }
@@ -723,21 +792,13 @@ export default function QuizBuilder({
                     description,
 
                 p_time_limit_minutes:
-                    timeLimit
-                        ? Number(
-                            timeLimit
-                        )
-                        : null,
+                    parsedTimeLimit,
 
                 p_max_attempts:
-                    Number(
-                        maxAttempts
-                    ),
+                    parsedMaxAttempts,
 
                 p_pass_percent:
-                    Number(
-                        passPercent
-                    ),
+                    parsedPassPercent,
 
                 p_show_results_immediately:
                     showResultsImmediately,
@@ -772,8 +833,20 @@ export default function QuizBuilder({
         }
 
 
+        if (
+            typeof data !==
+            "string" ||
+            data.trim() === ""
+        ) {
+            setError(
+                "The quiz save response was incomplete. Please try again."
+            );
+            setSaving(false);
+            return;
+        }
+
         const savedId =
-            data as string;
+            data;
 
 
         setQuizId(
@@ -1064,7 +1137,7 @@ export default function QuizBuilder({
                             </p>
 
                             <p className="mt-1 text-xs text-white/30">
-                                Reveal answers when the student's result is available.
+                                Reveal answers when the student&apos;s result is available.
                             </p>
 
                         </div>

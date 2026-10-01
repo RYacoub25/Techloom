@@ -21,6 +21,7 @@ export default async function NotificationBell() {
 
     const {
         count,
+        error,
     } = await supabase
         .from("notifications")
         .select(
@@ -38,6 +39,13 @@ export default async function NotificationBell() {
             "read_at",
             null
         );
+
+    if (error) {
+        console.error(
+            "Could not load unread notification count:",
+            error
+        );
+    }
 
 
     const unread =

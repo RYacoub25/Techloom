@@ -123,7 +123,10 @@ export default async function HomeworkPage({
     // HOMEWORK
     // =====================================================
 
-    const { data: homework } =
+    const {
+        data: homework,
+        error: homeworkError,
+    } =
         await supabase
             .from("homeworks")
             .select(`
@@ -141,6 +144,16 @@ export default async function HomeworkPage({
             .single();
 
 
+    if (homeworkError) {
+        console.error(
+            "Could not load homework:",
+            homeworkError
+        );
+        throw new Error(
+            "Unable to load this homework right now."
+        );
+    }
+
     if (!homework) {
         notFound();
     }
@@ -150,7 +163,10 @@ export default async function HomeworkPage({
     // QUESTIONS
     // =====================================================
 
-    const { data: questions } =
+    const {
+        data: questions,
+        error: questionsError,
+    } =
         await supabase
             .from("homework_questions")
             .select(`
@@ -167,6 +183,16 @@ export default async function HomeworkPage({
             )
             .order("question_number");
 
+
+    if (questionsError) {
+        console.error(
+            "Could not load homework questions:",
+            questionsError
+        );
+        throw new Error(
+            "Unable to load the homework questions right now."
+        );
+    }
 
     const questionList =
         questions ?? [];
@@ -187,7 +213,10 @@ export default async function HomeworkPage({
 
 
     if (questionIds.length > 0) {
-        const { data } =
+        const {
+            data,
+            error: optionsError,
+        } =
             await supabase
                 .from(
                     "homework_question_options"
@@ -204,6 +233,16 @@ export default async function HomeworkPage({
                 )
                 .order("option_order");
 
+        if (optionsError) {
+            console.error(
+                "Could not load homework options:",
+                optionsError
+            );
+            throw new Error(
+                "Unable to load the homework choices right now."
+            );
+        }
+
         options = data ?? [];
     }
 
@@ -212,7 +251,10 @@ export default async function HomeworkPage({
     // EXISTING SUBMISSION
     // =====================================================
 
-    const { data: submission } =
+    const {
+        data: submission,
+        error: submissionError,
+    } =
         await supabase
             .from(
                 "homework_submissions"
@@ -234,6 +276,16 @@ export default async function HomeworkPage({
                 user.id
             )
             .maybeSingle();
+
+    if (submissionError) {
+        console.error(
+            "Could not load homework submission:",
+            submissionError
+        );
+        throw new Error(
+            "Unable to load your homework attempt right now."
+        );
+    }
 
 
     let gradedReview:
@@ -293,18 +345,21 @@ export default async function HomeworkPage({
         );
 
 
-        if (gradedReviewError) {
+        if (gradedReviewError || !data) {
             console.error(
                 "Could not load graded homework:",
-                gradedReviewError
+                gradedReviewError ?? {
+                    message:
+                        "No graded homework result was returned.",
+                }
+            );
+            throw new Error(
+                "Unable to load your graded homework result right now."
             );
         }
 
-
-        if (data) {
-            gradedReview =
-                data as unknown as GradedHomeworkData;
-        }
+        gradedReview =
+            data as unknown as GradedHomeworkData;
 
 
         // =====================================================
@@ -313,7 +368,10 @@ export default async function HomeworkPage({
 
     } else if (submission) {
 
-        const { data } =
+        const {
+            data,
+            error: answersError,
+        } =
             await supabase
                 .from("homework_answers")
                 .select(`
@@ -332,8 +390,17 @@ export default async function HomeworkPage({
                 );
 
 
-        answers =
-            data ?? [];
+        if (answersError) {
+            console.error(
+                "Could not load homework answers:",
+                answersError
+            );
+            throw new Error(
+                "Unable to load your saved homework answers right now."
+            );
+        }
+
+        answers = data ?? [];
 
     }
 

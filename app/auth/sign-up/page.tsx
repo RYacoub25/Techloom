@@ -8,6 +8,11 @@ import {
 } from "react";
 
 import {
+  solvePow,
+  getTurnstileToken,
+} from "@akedly/shield";
+
+import {
   useRouter,
 } from "next/navigation";
 
@@ -21,7 +26,6 @@ import {
 import {
   formatEgyptPhone,
   normalizeEgyptPhone,
-  phoneToDevEmail,
 } from "@/lib/phone";
 
 
@@ -75,6 +79,12 @@ export default function SignUpPage() {
     string | null
   >(null);
 
+  const [
+    signupAttemptToken,
+    setSignupAttemptToken,
+  ] = useState<
+    string | null
+  >(null);
 
   const [
     loading,
@@ -157,80 +167,311 @@ export default function SignUpPage() {
     setLoading(true);
 
 
-    /*
-     * DEV MODE
-     *
-     * Check duplicate phone BEFORE
-     * showing the verification screen.
-     *
-     * NO SMS is sent here.
-     * NO Supabase phone signup is used.
-     */
+    try {
 
-    const {
-      data: available,
-      error: checkError,
-    } = await supabase.rpc(
-      "is_phone_available_dev",
-      {
-        p_phone:
-          normalized,
+      // =============================================
+      // 1. CHECK THAT PHONE IS AVAILABLE
+      // =============================================
+
+      const {
+        data: status,
+        error: statusError,
+      } =
+        await supabase.rpc(
+          "get_phone_signup_status",
+          {
+            p_phone:
+              normalized,
+          }
+        );
+
+
+      if (statusError) {
+
+        console.error(
+          "Phone check failed:",
+          statusError
+        );
+
+        throw new Error(
+          "Could not check this mobile number. Please try again."
+        );
+
       }
-    );
 
 
-    if (checkError) {
+      if (
+        status ===
+        "registered"
+      ) {
+
+        throw new Error(
+          "This mobile number already has a Techloom account."
+        );
+
+      }
+
+
+      /*
+       * This only matters for old development
+       * accounts created by the previous flow.
+       *
+       * New Akedly signups do NOT create an
+       * account until OTP verification succeeds.
+       */
+      if (
+        status ===
+        "unverified"
+      ) {
+
+        throw new Error(
+          "This mobile number already has an unfinished Techloom account."
+        );
+
+      }
+
+
+      if (
+        status ===
+        "invalid"
+      ) {
+
+        throw new Error(
+          "Enter a valid Egyptian mobile number."
+        );
+
+      }
+
+
+      // =============================================
+      // 2. GET AKEDLY CHALLENGE
+      // =============================================
+
+      const challengeResponse =
+        await fetch(
+          "/api/auth/akedly/challenge",
+          {
+            method:
+              "GET",
+
+            cache:
+              "no-store",
+          }
+        );
+
+
+      const challengeResult =
+        await challengeResponse.json();
+
+
+      if (
+        !challengeResponse.ok ||
+        challengeResult?.status !==
+        "success"
+      ) {
+
+        throw new Error(
+          challengeResult?.message ??
+          "Could not start verification."
+        );
+
+      }
+
+
+      const challengeData =
+        challengeResult.data;
+
+
+      // =============================================
+      // 3. SOLVE PROOF OF WORK
+      // =============================================
+
+      let powSolution:
+        | {
+          challengeToken:
+          string;
+
+          nonce:
+          number;
+        }
+        | undefined;
+
+
+      if (
+        challengeData
+          ?.challengeRequired
+      ) {
+
+        const {
+          nonce,
+        } =
+          await solvePow(
+            challengeData.challenge,
+            challengeData.difficulty
+          );
+
+
+        powSolution = {
+          challengeToken:
+            challengeData
+              .challengeToken,
+
+          nonce,
+        };
+
+      }
+
+
+      // =============================================
+      // 4. TURNSTILE
+      // =============================================
+
+      let turnstileToken:
+        | string
+        | undefined;
+
+
+      if (
+        challengeData
+          ?.turnstile
+          ?.required
+      ) {
+
+        turnstileToken =
+          await getTurnstileToken(
+            challengeData
+              .turnstile
+              .siteKey,
+            {
+              theme:
+                "dark",
+            }
+          );
+
+      }
+
+
+      // =============================================
+      // 5. SEND OTP THROUGH OUR SERVER
+      // =============================================
+
+      const sendResponse =
+        await fetch(
+          "/api/auth/akedly/send",
+          {
+            method:
+              "POST",
+
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
+
+            body:
+              JSON.stringify({
+                phoneNumber:
+                  normalized,
+                purpose:
+                  "signup",
+
+                ...(powSolution
+                  ? {
+                    powSolution,
+                  }
+                  : {}),
+
+                ...(turnstileToken
+                  ? {
+                    turnstileToken,
+                  }
+                  : {}),
+              }),
+          }
+        );
+
+
+      const sendResult =
+        await sendResponse.json();
+
+
+      if (
+        !sendResponse.ok ||
+        sendResult?.status !==
+        "success"
+      ) {
+
+        throw new Error(
+          sendResult?.message ??
+          "Could not send the verification code."
+        );
+
+      }
+
+
+      const attemptToken =
+        sendResult
+          ?.data
+          ?.otpAttemptToken;
+
+
+      if (!attemptToken) {
+
+        throw new Error(
+          "Could not create a verification session."
+        );
+
+      }
+
+
+      // =============================================
+      // 6. SHOW OTP SCREEN
+      // =============================================
+
+      setSignupAttemptToken(
+        attemptToken
+      );
+
+
+      setNormalizedPhone(
+        normalized
+      );
+
+
+      setOtp("");
+
+
+      setOtpSent(
+        true
+      );
+
+
+      setMessage(
+        "Verification code sent."
+      );
+
+    } catch (
+    error
+    ) {
 
       console.error(
-        "Phone availability check failed:",
-        checkError
+        "Send verification error:",
+        error
       );
 
 
       setError(
-        "Could not check this mobile number. Please try again."
+        error instanceof Error
+          ? error.message
+          : "Could not send the verification code."
       );
+
+    } finally {
 
       setLoading(false);
 
-      return;
     }
 
-
-    if (!available) {
-
-      setError(
-        "This mobile number already has a Techloom account."
-      );
-
-      setLoading(false);
-
-      return;
-    }
-
-
-    /*
-     * Fake OTP.
-     */
-
-    setNormalizedPhone(
-      normalized
-    );
-
-
-    setOtpSent(
-      true
-    );
-
-
-    setMessage(
-      "Development verification code: 1234"
-    );
-
-
-    setLoading(false);
   }
-
 
   // =====================================================
   // VERIFY FAKE OTP + CREATE ACCOUNT
@@ -240,7 +481,8 @@ export default function SignUpPage() {
 
     if (
       loading ||
-      !normalizedPhone
+      !normalizedPhone ||
+      !signupAttemptToken
     ) {
       return;
     }
@@ -251,12 +493,13 @@ export default function SignUpPage() {
 
 
     if (
-      otp.trim() !==
-      "1234"
+      !/^\d{6}$/.test(
+        otp.trim()
+      )
     ) {
 
       setError(
-        "The verification code is incorrect."
+        "Enter the 6-digit verification code."
       );
 
       return;
@@ -266,179 +509,160 @@ export default function SignUpPage() {
     setLoading(true);
 
 
-    /*
-     * DEV AUTH
-     *
-     * Supabase Email Auth stays behind the
-     * scenes while the user experiences
-     * phone-first authentication.
-     */
+    try {
 
-    const internalEmail =
-      phoneToDevEmail(
-        normalizedPhone
-      );
+      // =============================================
+      // 1. VERIFY OTP + CREATE ACCOUNT
+      // =============================================
 
+      const response =
+        await fetch(
+          "/api/auth/akedly/complete-signup",
+          {
+            method:
+              "POST",
 
-    const {
-      data: signUpData,
-      error: signUpError,
-    } =
-      await supabase.auth.signUp({
-        email:
-          internalEmail,
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
 
-        password,
+            body:
+              JSON.stringify({
+                password,
 
-        options: {
-          data: {
-            signup_phone:
-              normalizedPhone,
+                otp:
+                  otp.trim(),
 
-            auth_mode:
-              "fake_phone_dev",
-          },
-        },
-      });
+                signupAttemptToken,
+              }),
+          }
+        );
 
 
-    if (signUpError) {
-
-      console.error(
-        "Dev signup error:",
-        signUpError
-      );
-
-
-      const errorMessage =
-        signUpError.message
-          .toLowerCase();
+      const result =
+        await response.json();
 
 
       if (
-        errorMessage.includes(
-          "already registered"
-        ) ||
-        errorMessage.includes(
-          "already exists"
-        ) ||
-        errorMessage.includes(
-          "user already"
-        )
+        !response.ok ||
+        result?.status !==
+        "success"
       ) {
 
-        setError(
-          "This mobile number already has a Techloom account."
-        );
-
-      } else {
-
-        setError(
-          signUpError.message
+        throw new Error(
+          result?.message ??
+          "Could not verify the code."
         );
 
       }
 
 
-      setLoading(false);
+      const internalEmail =
+        result
+          ?.data
+          ?.email;
 
-      return;
-    }
+
+      if (!internalEmail) {
+
+        throw new Error(
+          "Account was created, but automatic login could not be completed."
+        );
+
+      }
 
 
-    if (
-      !signUpData.user
+      // =============================================
+      // 2. SIGN INTO THE ACCOUNT
+      //
+      // Server created the account securely.
+      // Browser only establishes the session now.
+      // =============================================
+
+      const {
+        error: loginError,
+      } =
+        await supabase
+          .auth
+          .signInWithPassword({
+            email:
+              internalEmail,
+
+            password,
+          });
+
+
+      if (loginError) {
+
+        console.error(
+          "Automatic login error:",
+          loginError
+        );
+
+
+        throw new Error(
+          "Your account was created successfully. Please log in."
+        );
+
+      }
+
+
+      // =============================================
+      // 3. ONBOARDING
+      // =============================================
+
+      router.replace(
+        "/auth/onboarding"
+      );
+
+      router.refresh();
+
+    } catch (
+    error
     ) {
 
-      setError(
-        "Could not create your account."
-      );
-
-      setLoading(false);
-
-      return;
-    }
-
-
-    /*
-     * IMPORTANT:
-     *
-     * For this development fake OTP flow
-     * we deliberately leave:
-     *
-     * phone_verified_at = NULL
-     *
-     * because 1234 is not real verification.
-     */
-
-    const {
-      error: profileError,
-    } = await supabase.rpc(
-      "set_my_dev_signup_phone",
-      {
-        p_phone:
-          normalizedPhone,
-      }
-    );
-
-
-    if (profileError) {
-
       console.error(
-        "Profile phone save error:",
-        profileError
+        "Signup verification error:",
+        error
       );
 
 
       setError(
-        "Account created, but we could not finish your profile."
+        error instanceof Error
+          ? error.message
+          : "Could not verify the code."
       );
+
+    } finally {
 
       setLoading(false);
 
-      return;
     }
 
-
-    setLoading(false);
-
-
-    router.replace(
-      "/auth/onboarding"
-    );
-
-
-    router.refresh();
   }
-
 
   // =====================================================
   // RESEND FAKE CODE
   // =====================================================
 
-  function resendCode() {
+  async function resendCode() {
 
-    if (
-      loading ||
-      !normalizedPhone
-    ) {
+    if (loading) {
       return;
     }
 
 
-    setError(null);
-
-
     /*
-     * DEV MODE:
-     * no SMS provider yet.
+     * Akedly does not use Supabase's
+     * resend system.
+     *
+     * A resend is simply another
+     * challenge + send request.
      */
+    await sendVerificationCode();
 
-    setMessage(
-      "Development verification code: 1234"
-    );
   }
-
 
   // =====================================================
   // CHANGE PHONE
@@ -450,6 +674,9 @@ export default function SignUpPage() {
       false
     );
 
+    setSignupAttemptToken(
+      null
+    );
 
     setOtp("");
 
@@ -743,7 +970,7 @@ export default function SignUpPage() {
                   <input
                     type="text"
                     inputMode="numeric"
-                    maxLength={4}
+                    maxLength={6}
                     value={
                       otp
                     }
@@ -758,12 +985,12 @@ export default function SignUpPage() {
                           )
                           .slice(
                             0,
-                            4
+                            6
                           )
                       )
                     }
                     autoComplete="one-time-code"
-                    placeholder="1234"
+                    placeholder="123456"
                     className="mt-2 min-h-14 w-full rounded-xl border border-white/10 bg-[#050914] px-4 text-center font-mono text-2xl tracking-[0.4em] outline-none transition placeholder:text-white/10 focus:border-[#00E5FF]/50"
                   />
 

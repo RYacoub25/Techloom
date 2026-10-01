@@ -93,6 +93,7 @@ export default function LessonAnalytics({
     loading,
     error,
     onLessonChange,
+    onRetry,
 }: {
     lessons: LessonOption[];
 
@@ -106,6 +107,10 @@ export default function LessonAnalytics({
 
     onLessonChange:
     (lessonId: string) =>
+        void;
+
+    onRetry:
+    () =>
         void;
 }) {
 
@@ -130,7 +135,8 @@ export default function LessonAnalytics({
                 </div>
 
 
-                <label className="w-full lg:w-[420px]">
+                {lessons.length > 0 && (
+                    <label className="w-full lg:w-[420px]">
 
                     <span className="mb-2 block text-xs text-white/35">
                         Select lesson
@@ -174,9 +180,16 @@ export default function LessonAnalytics({
 
                     </select>
 
-                </label>
+                    </label>
+                )}
 
             </div>
+
+            {lessons.length === 0 && !loading && !error && (
+                <div className="mt-8 rounded-[26px] border border-dashed border-white/10 p-10 text-center text-sm text-white/35">
+                    No published lessons are available for lesson analytics.
+                </div>
+            )}
 
 
             {/* LOADING */}
@@ -201,8 +214,18 @@ export default function LessonAnalytics({
             {!loading &&
                 error && (
 
-                    <div className="mt-8 rounded-[24px] border border-red-400/20 bg-red-400/[0.05] p-5 text-sm text-red-300">
-                        {error}
+                    <div
+                        role="alert"
+                        className="mt-8 rounded-[24px] border border-red-400/20 bg-red-400/[0.05] p-5 text-sm text-red-300"
+                    >
+                        <p>{error}</p>
+                        <button
+                            type="button"
+                            onClick={onRetry}
+                            className="mt-4 min-h-10 rounded-xl border border-red-300/30 px-4 text-sm font-semibold text-red-100 transition hover:bg-red-300/10"
+                        >
+                            Try again
+                        </button>
                     </div>
 
                 )}

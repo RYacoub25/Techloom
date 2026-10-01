@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import Link from "next/link";
 import { Suspense } from "react";
 
 async function ErrorContent({
@@ -42,6 +43,12 @@ export default function Page({
               <Suspense>
                 <ErrorContent searchParams={searchParams} />
               </Suspense>
+              <Link
+                href="/auth/login"
+                className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#7A5CFF] px-5 text-sm font-semibold text-white"
+              >
+                Return to login
+              </Link>
             </CardContent>
           </Card>
         </div>

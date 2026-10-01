@@ -37,10 +37,24 @@ export default async function AdminQuizzesPage() {
             "Failed to load quizzes:",
             error
         );
+
+        throw new Error(
+            "Unable to load quizzes right now."
+        );
     }
 
+    if (!Array.isArray(quizzes)) {
+        console.error(
+            "Admin quiz list response was incomplete:",
+            quizzes
+        );
 
-    const quizList = quizzes ?? [];
+        throw new Error(
+            "The admin quiz list response was incomplete."
+        );
+    }
+
+    const quizList = quizzes;
 
 
     const publishedCount =

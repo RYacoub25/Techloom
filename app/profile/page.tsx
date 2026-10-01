@@ -59,21 +59,22 @@ export default async function ProfilePage() {
         .single();
 
 
-    if (
-        error ||
-        !profile
-    ) {
+    if (error) {
 
         console.error(
             "Profile load error:",
             error
         );
 
+        throw new Error(
+            "Unable to load your profile right now."
+        );
+    }
 
+    if (!profile) {
         redirect(
             "/dashboard"
         );
-
     }
 
 

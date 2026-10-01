@@ -1,12 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import TechloomLogo from "@/components/techloom-logo";
-import { LogoutButton } from "@/components/logout-button";
 import HomeworkSection from "./homework-section";
 import LessonVideo from "./lesson-video";
 import { createMuxVideoTokens } from "@/lib/mux-playback";
-import NotificationBell from "@/components/notification-bell";
 import StudentHeader from "@/components/student-header";
 
 
@@ -37,7 +34,10 @@ export default async function LessonPage({
     // 2. GET PROFILE
     // -----------------------------------------------------
 
-    const { data: profile } = await supabase
+    const {
+        data: profile,
+        error: profileError,
+    } = await supabase
         .from("profiles")
         .select(`
       full_name,
@@ -46,6 +46,16 @@ export default async function LessonPage({
     `)
         .eq("id", user.id)
         .single();
+
+    if (profileError) {
+        console.error(
+            "Could not load lesson profile:",
+            profileError
+        );
+        throw new Error(
+            "Unable to load your profile right now."
+        );
+    }
 
     if (!profile) {
         redirect("/auth/login");
@@ -82,7 +92,21 @@ export default async function LessonPage({
             .eq("slug", slug)
             .maybeSingle();
 
-    if (lessonError || !lesson) {
+    if (lessonError) {
+        console.error(
+            "Could not load lesson:",
+            lessonError
+        );
+        throw new Error(
+            "Unable to load this lesson right now."
+        );
+    }
+
+    if (!lesson) {
+        notFound();
+    }
+
+    if (profile.role !== "admin" && !lesson.is_published) {
         notFound();
     }
 
@@ -90,14 +114,15 @@ export default async function LessonPage({
     // HOMEWORK
     // -----------------------------------------------------
 
-    const { data: homeworks } = await supabase
+    const {
+        data: homeworks,
+        error: homeworksError,
+    } = await supabase
         .from("homeworks")
         .select(`
     id,
     title,
     instructions,
-    description,
-    homework_type,
     max_score,
     due_at
   `)
@@ -106,6 +131,16 @@ export default async function LessonPage({
         .order("created_at", {
             ascending: true,
         });
+
+    if (homeworksError) {
+        console.error(
+            "Could not load lesson homework:",
+            homeworksError
+        );
+        throw new Error(
+            "Unable to load this lesson's homework right now."
+        );
+    }
 
     const homeworkList = homeworks ?? [];
 
@@ -127,7 +162,10 @@ export default async function LessonPage({
         profile.role !== "admin" &&
         homeworkIds.length > 0
     ) {
-        const { data } = await supabase
+        const {
+            data,
+            error: submissionsError,
+        } = await supabase
             .from("homework_submissions")
             .select(`
       id,
@@ -137,6 +175,16 @@ export default async function LessonPage({
     `)
             .eq("student_id", user.id)
             .in("homework_id", homeworkIds);
+
+        if (submissionsError) {
+            console.error(
+                "Could not load homework submissions:",
+                submissionsError
+            );
+            throw new Error(
+                "Unable to load your homework progress right now."
+            );
+        }
 
         submissions = data ?? [];
     }
@@ -149,12 +197,25 @@ export default async function LessonPage({
     let purchased = false;
 
     if (!lesson.is_free && !isAdmin) {
-        const { data: purchase } = await supabase
+        const {
+            data: purchase,
+            error: purchaseError,
+        } = await supabase
             .from("purchases")
             .select("id")
             .eq("student_id", user.id)
             .eq("lesson_id", lesson.id)
             .maybeSingle();
+
+        if (purchaseError) {
+            console.error(
+                "Could not load lesson access:",
+                purchaseError
+            );
+            throw new Error(
+                "Unable to verify your access to this lesson right now."
+            );
+        }
 
         purchased = Boolean(purchase);
     }
@@ -173,6 +234,7 @@ export default async function LessonPage({
 
         const {
             data: progressData,
+            error: progressError,
         } = await supabase
             .from("lesson_progress")
             .select(`
@@ -192,6 +254,15 @@ export default async function LessonPage({
             )
             .maybeSingle();
 
+        if (progressError) {
+            console.error(
+                "Could not load lesson progress:",
+                progressError
+            );
+            throw new Error(
+                "Unable to load your lesson progress right now."
+            );
+        }
 
         lessonProgress =
             progressData;
@@ -249,12 +320,37 @@ export default async function LessonPage({
                             </p>
                         </div>
 
-                        <button
-                            disabled
-                            className="mt-8 h-12 rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] px-8 font-semibold text-[#050914] opacity-60"
-                        >
-                            Purchase coming next
-                        </button>
+                        <div className="mt-8 w-full max-w-xl rounded-3xl border border-[#00E5FF]/20 bg-[#00E5FF]/[0.05] p-6 text-left">
+                            <p className="text-sm font-semibold tracking-[0.16em] text-[#00E5FF]">
+                                UNLOCK THIS LESSON
+                            </p>
+
+                            <ol className="mt-4 space-y-3 text-sm leading-6 text-white/65">
+                                <li>
+                                    <span className="font-semibold text-white">1.</span>{" "}
+                                    Send {price.toLocaleString("en-EG")} EGP by InstaPay to{" "}
+                                    <strong className="text-white">+201274940007</strong>.
+                                </li>
+                                <li>
+                                    <span className="font-semibold text-white">2.</span>{" "}
+                                    Take a screenshot of the successful transaction.
+                                </li>
+                                <li>
+                                    <span className="font-semibold text-white">3.</span>{" "}
+                                    Send the screenshot on WhatsApp to the same number using
+                                    the mobile number you used to log in.
+                                </li>
+                            </ol>
+
+                            <a
+                                href="https://wa.me/201274940007?text=Hello%20Techloom%2C%20I%20sent%20the%20payment%20screenshot%20for%20this%20lesson.%20My%20login%20mobile%20number%20is%3A%20"
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-6 inline-flex min-h-12 items-center justify-center rounded-xl bg-[#25D366] px-6 text-sm font-semibold text-[#052e16] transition hover:bg-[#25D366]/90"
+                            >
+                                Send screenshot on WhatsApp
+                            </a>
+                        </div>
 
                         <Link
                             href="/programming"
@@ -302,6 +398,7 @@ export default async function LessonPage({
 
     const {
         data: lessonContent,
+        error: lessonContentError,
     } = await supabase
         .from("lesson_content")
         .select(`
@@ -317,11 +414,34 @@ export default async function LessonPage({
         )
         .maybeSingle();
 
+    if (lessonContentError) {
+        console.error(
+            "Could not load lesson content:",
+            {
+                code:
+                    lessonContentError.code,
+                message:
+                    lessonContentError.message,
+                details:
+                    lessonContentError.details,
+                hint:
+                    lessonContentError.hint,
+            }
+        );
+
+        throw new Error(
+            "Unable to load this lesson's content right now."
+        );
+    }
+
     let videoTokens: {
         playback: string;
         thumbnail: string;
         storyboard: string;
     } | null = null;
+
+    let videoTokenError =
+        false;
 
 
     if (
@@ -339,6 +459,7 @@ export default async function LessonPage({
                 "Could not create Mux playback tokens:",
                 error
             );
+            videoTokenError = true;
         }
     }
     // -----------------------------------------------------
@@ -486,6 +607,19 @@ export default async function LessonPage({
                             }}
                         />
 
+                    ) : videoTokenError ? (
+
+                        <div className="flex aspect-video items-center justify-center rounded-[28px] border border-red-400/20 bg-red-400/[0.05] px-6 text-center">
+                            <div>
+                                <p className="font-medium text-red-200">
+                                    Video playback is temporarily unavailable.
+                                </p>
+                                <p className="mt-2 text-sm text-red-200/60">
+                                    Please refresh this lesson or try again later.
+                                </p>
+                            </div>
+                        </div>
+
                     ) : (
 
                         <div className="flex aspect-video items-center justify-center rounded-[28px] border border-dashed border-white/10 bg-[#0b1020]">
@@ -497,7 +631,7 @@ export default async function LessonPage({
                                 </p>
 
                                 <p className="mt-2 text-sm text-white/30">
-                                    This lesson doesn't have a video yet.
+                                    This lesson doesn&apos;t have a video yet.
                                 </p>
 
                             </div>
@@ -602,11 +736,11 @@ export default async function LessonPage({
                             {isAdmin ? (
                                 <div className="rounded-3xl border border-white/10 bg-[#0b1020] p-7">
                                     <p className="font-medium">
-                                        You're previewing as an admin.
+                                        You&apos;re previewing as an admin.
                                     </p>
 
                                     <p className="mt-2 text-sm text-white/35">
-                                        Student homework submissions aren't available in admin preview mode.
+                                        Student homework submissions aren&apos;t available in admin preview mode.
                                     </p>
 
                                     <Link
@@ -619,7 +753,12 @@ export default async function LessonPage({
                             ) : (
                                 <HomeworkSection
                                     lessonSlug={lesson.slug}
-                                    homeworks={homeworkList}
+                                    homeworks={homeworkList.map(
+                                        (homework) => ({
+                                            ...homework,
+                                            description: null,
+                                        })
+                                    )}
                                     submissions={submissions}
                                 />
                             )}

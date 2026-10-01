@@ -480,11 +480,11 @@ student + completed onboarding
 
 # 13. PASSWORD RESET
 
-Development reset flow:
+Production reset flow:
 
 ```text
 mobile number
-→ fake OTP 1234
+→ Akedly verification code
 → new password
 → server-side Admin API update
 → login
@@ -493,7 +493,7 @@ mobile number
 Current reset API:
 
 ```text
-app/api/auth/dev-reset-password/route.ts
+app/api/auth/akedly/complete-password-reset/route.ts
 ```
 
 It uses:
@@ -1785,62 +1785,493 @@ Consider adding centralized error monitoring later if needed.
 
 ---
 
-# 58. PRODUCTION PHONE AUTH MIGRATION — LATER
+# 58. PRODUCTION PHONE AUTH / OTP STRATEGY
 
-Current hidden-email phone implementation is TEMPORARY.
+Production authentication uses mobile + password for normal login. OTP is
+required only for signup and password recovery through the configured Akedly
+provider. Onboarding does not request or repeat phone verification.
 
-Eventually migrate to genuine phone authentication.
-
-Desired future flow:
+For production, Techloom should continue using:
 
 ```text
-phone
-→ real SMS OTP
-→ Supabase phone Auth or chosen provider
+mobile + password
 ```
 
-When this happens:
+for normal login.
 
-- preserve existing user IDs if possible
-- preserve purchases/progress/submissions
-- remove hidden dev emails safely
-- restore `phone_verified_at`
-- replace fake OTP 1234
-- add OTP resend throttling
-- add abuse protection
-- handle phone changes through a controlled support/admin process
+OTP should NOT be required on every login because that would:
 
-Do NOT perform this migration until explicitly requested.
+- increase messaging costs
+- slow down login
+- make the platform dependent on message delivery for every session
+- create unnecessary friction for students
+
+Production OTP should primarily be used for:
+
+```text
+signup / initial mobile verification
+forgot password
+future mobile-number change
+sensitive account recovery if needed
+```
+
+Normal login should remain:
+
+```text
+mobile
++
+password
+→ login
+```
+
+with no OTP message sent.
 
 ---
 
-# 59. PRODUCTION SMS
+## Production OTP Preferred Channel
 
-Later choose SMS/OTP provider based on:
+Preferred primary channel:
 
 ```text
-Egypt delivery reliability
-cost
-Supabase compatibility
+WhatsApp OTP
+```
+
+Reason:
+
+WhatsApp authentication messages can be significantly cheaper than international SMS delivery to Egypt.
+
+Preferred architecture:
+
+```text
+Student
+   ↓
+Techloom
+   ↓
+Supabase Auth
+   ↓
+Supabase generates OTP
+   ↓
+Custom Send SMS/Auth Hook
+   ↓
+Server / Supabase Edge Function
+   ↓
+WhatsApp provider
+   ↓
+Student receives OTP
+```
+
+Supabase should remain responsible for:
+
+```text
+OTP generation
+OTP verification
+authentication state
+user/session management
+```
+
+Techloom should NOT build a custom OTP generator/verification database unless absolutely necessary.
+
+---
+
+## Provider Strategy
+
+Preferred production approach:
+
+```text
+PRIMARY
+WhatsApp authentication OTP
+
+FALLBACK
+SMS
+```
+
+Potential WhatsApp/SMS providers can include:
+
+```text
+Bird
+CEQUENS
+other reliable Egyptian/MENA messaging provider
+```
+
+Provider selection should be made close to production launch based on:
+
+```text
+actual Egypt pricing
+WhatsApp authentication pricing
+SMS pricing
+delivery reliability in Egypt
+WhatsApp template approval requirements
+API quality
+Supabase integration compatibility
+support quality
+volume discounts
+```
+
+Do not hardcode the architecture around one provider unless necessary.
+
+Use a provider abstraction so the delivery provider can be changed later without rewriting the entire authentication flow.
+
+Conceptually:
+
+```text
+sendOtp(phone, code)
+```
+
+should be separate from:
+
+```text
+Supabase authentication logic
+```
+
+---
+
+## Supabase Integration
+
+Preferred production integration:
+
+```text
+Supabase Phone Auth
++
+Supabase Send SMS/Auth Hook
++
+server-side provider integration
+```
+
+Possible implementation:
+
+```text
+Supabase requests OTP delivery
+        ↓
+Send SMS/Auth Hook
+        ↓
+Supabase Edge Function
+        ↓
+WhatsApp provider API
+        ↓
+OTP message delivered
+```
+
+The provider API secret must remain server-side.
+
+Never expose:
+
+```text
+WhatsApp API secret
+SMS API secret
+provider authentication token
+service-role key
+```
+
+to the browser.
+
+---
+
+## Signup Flow — Production
+
+Desired production signup:
+
+```text
+Student enters mobile
+        ↓
+normalize Egyptian mobile
+        ↓
+check whether mobile already exists
+        ↓
+student chooses password
+        ↓
+request OTP
+        ↓
+WhatsApp OTP sent
+        ↓
+student enters OTP
+        ↓
+Supabase verifies OTP
+        ↓
+account becomes verified
+        ↓
+onboarding
+```
+
+Do not allow duplicate mobile numbers.
+
+The mobile remains the primary account identity.
+
+---
+
+## Login Flow — Production
+
+Normal login should NOT send OTP.
+
+Desired flow:
+
+```text
+mobile
++
+password
+        ↓
+authenticate
+        ↓
+read profiles.role
+        ↓
+
+admin
+→ /admin
+
+student + onboarding incomplete
+→ /auth/onboarding
+
+student + onboarding complete
+→ /dashboard
+```
+
+This keeps messaging cost close to zero for normal daily platform usage.
+
+---
+
+## Forgot Password Flow — Production
+
+Desired production reset flow:
+
+```text
+student enters mobile
+        ↓
+request OTP
+        ↓
+WhatsApp OTP
+        ↓
+verify OTP
+        ↓
+choose new password
+        ↓
+login
+```
+
+Do not use email password reset for normal student accounts.
+
+The real contact email remains secondary account/contact information.
+
+---
+
+## Phone Change — Future
+
+Students should NOT be able to directly edit their account mobile number from `/profile`.
+
+Future controlled mobile-change flow:
+
+```text
+current authenticated account
+        ↓
+request mobile change
+        ↓
+verify new mobile with OTP
+        ↓
+server-side account update
+```
+
+Potentially require:
+
+```text
+current password
+or
+admin/support approval
+```
+
+because the mobile number is the primary account identity.
+
+---
+
+## OTP Cost-Control Measures
+
+Production OTP must include abuse protection.
+
+Implement:
+
+```text
+resend cooldown
+rate limiting per mobile
+rate limiting per IP/device where practical
+OTP expiration
+maximum verification attempts
+maximum resend attempts
+CAPTCHA / bot protection where appropriate
+logging of suspicious activity
+```
+
+Recommended UX:
+
+```text
+Send code
+↓
+60-second resend cooldown
+↓
+Resend available
+```
+
+Do not allow unlimited OTP requests.
+
+---
+
+## WhatsApp Failure / SMS Fallback
+
+Eventually support:
+
+```text
+Try WhatsApp OTP
+        ↓
+delivery unavailable / unsupported
+        ↓
+offer SMS OTP
+```
+
+Do not automatically send both WhatsApp and SMS because that doubles messaging cost.
+
+Fallback should be controlled.
+
+Example UX:
+
+```text
+We sent your code on WhatsApp.
+
+Didn't receive it?
+
+Resend on WhatsApp
+or
+Send by SMS
+```
+
+---
+
+## Migration From Development Auth
+
+Current development users may internally use:
+
+```text
+phone_201xxxxxxxxx@dev.techloom.local
+```
+
+When moving to real phone authentication:
+
+DO NOT simply delete and recreate users.
+
+Preserve existing user IDs wherever possible because they are referenced by:
+
+```text
+profiles
+purchases
+orders
+lesson_progress
+homework submissions
+quiz attempts
+notifications
+other student data
+```
+
+Production migration requires a dedicated migration plan.
+
+Before switching authentication:
+
+```text
+1. back up the database
+2. audit existing Auth users
+3. map every account to profiles.phone
+4. preserve UUIDs wherever possible
+5. test on staging
+6. migrate a small sample first
+7. verify purchases/progress/submissions
+8. only then migrate production
+```
+
+Do not perform this migration automatically as part of another feature.
+
+---
+
+# 59. OTP COST STRATEGY
+
+Techloom should optimize OTP cost by avoiding OTP for normal login.
+
+Expected OTP frequency per student should be low.
+
+Typical student lifecycle:
+
+```text
+Signup
+→ approximately 1 OTP
+
+Normal daily logins
+→ 0 OTPs
+
+Forgot password
+→ occasional OTP
+
+Phone change
+→ rare OTP
+```
+
+Therefore the messaging cost should scale mainly with:
+
+```text
+new registrations
++
+password recovery
+```
+
+rather than:
+
+```text
+number of logins
+```
+
+Preferred cost strategy:
+
+```text
+1. WhatsApp authentication message as primary OTP channel
+2. SMS only as fallback
+3. OTP only when identity verification is necessary
+4. password for normal authentication
+5. aggressive resend/rate-limit protection
+```
+
+Before production, obtain current pricing from:
+
+```text
+Bird
+CEQUENS
+at least one Egyptian/MENA messaging provider
+```
+
+Compare the real cost for Egyptian numbers rather than assuming international SMS providers are cheapest.
+
+Provider pricing can change, so exact message prices should NOT be hardcoded into the architecture documentation.
+
+The implementation should allow changing provider without changing the student authentication UX.
+
+---
+
+# 60. PRODUCTION OTP
+
+```text
+Akedly provider configured
+signup OTP
+password-recovery OTP
+mobile + password normal login
+no onboarding OTP
 rate limiting
-developer experience
+resend cooldown
 ```
 
-Current fake OTP remains:
-
-```text
-1234
-```
-
-during development.
+The old development-only `1234` reset endpoint has been removed and must not
+be reintroduced. Production deployment must provide the Akedly credentials,
+Supabase URL, publishable key, and server-only service-role key.
 
 ---
 
 # 60. PRODUCTION PAYMENTS — LATER
 
-Real payment integration is not a current blocker.
+Payment remains manual for the initial production release. Students receive
+InstaPay and WhatsApp instructions, and admins verify the submitted
+transaction before granting lesson access.
 
-Before launch, implement:
+Automated payment integration can be implemented later:
 
 ```text
 Paymob or selected provider
@@ -2322,6 +2753,49 @@ profile
 mobile experience
 ```
 
+Phase 9 progress update:
+- The dashboard now includes recent quiz activity alongside homework activity, with
+  direct links back to the relevant quiz and explicit empty states.
+- Dashboard profile, lesson, progress, homework, notification, and quiz reads now
+  surface database failures instead of silently converting them to empty progress.
+- The Programming curriculum now surfaces profile, course, lesson, purchase, and
+  progress query failures explicitly.
+- `/my-learning` now routes students to the unified dashboard instead of rendering a
+  placeholder page.
+- Notifications now surface profile and notification-query failures explicitly, and
+  profile loading no longer hides database failures behind a dashboard redirect.
+- Student header source cleanup removes an unused image dependency.
+- Student navigation now exposes Home, Programming, Profile, and Quizzes in a
+  horizontally scrollable mobile navigation row instead of hiding all primary links
+  below the desktop breakpoint.
+- Notification read and mark-all actions now show an inline error when their RPC fails,
+  while the unread-count query logs failures for diagnostics.
+- Profile updates now validate city, guardian name, and Egyptian guardian mobile format
+  before calling the RPC, normalize the guardian phone value, expose save messages to
+  assistive technology, and use autocomplete hints for mobile-friendly forms.
+- Lesson pages now distinguish lesson/profile/access/progress database failures from
+  genuine missing records, and student homework cards display configured due dates
+  alongside their existing not-started, in-progress, submitted, and graded states.
+- Legacy `/lessons` and `/courses` placeholders now route to the unified Programming
+  curriculum instead of exposing incomplete pages.
+- Video progress save failures now appear inside the lesson player while preserving the
+  pending watch delta for a later retry.
+- Lesson-content query failures now surface as explicit server errors, while Mux token
+  failures render a playback-unavailable state instead of incorrectly presenting the
+  lesson as if no video had been configured.
+- The root route now enters the authenticated student experience through `/dashboard`
+  instead of sending authenticated users back to the login page; unauthenticated access
+  continues to be handled by the existing middleware.
+- Onboarding now shares Profile's Egyptian guardian-phone normalization and validation,
+  validates city and guardian name before saving, adds mobile autocomplete hints, and
+  exposes validation errors through an accessible alert.
+- Onboarding profile database failures now preserve their structured diagnostics and
+  render as real server errors instead of redirecting the student to login.
+- The starter `/protected` route now redirects into the dashboard instead of exposing
+  the unused template page, and the auth error page provides a direct Return to login
+  action for recovery.
+- Targeted Phase 9 lint and production build pass locally.
+
 ---
 
 ## PHASE 10 — ADMIN ANALYTICS POLISH
@@ -2388,23 +2862,14 @@ Run complete regression test matrix.
 
 ---
 
-## PHASE 13 — REAL PHONE OTP
+## PHASE 13 — PRODUCTION AUTHENTICATION
 
-Only when explicitly requested.
+Signup and password recovery use Akedly OTP. Normal login remains mobile +
+password, and onboarding does not perform another phone verification.
 
-Replace:
-
-```text
-hidden dev email + 1234
-```
-
-with:
-
-```text
-real SMS phone authentication
-```
-
-Plan migration carefully so existing user IDs/data remain intact.
+Before deployment, configure and verify the Akedly credentials, Supabase
+server credentials, rate limits, resend cooldowns, and existing-user
+login/recovery behavior in the production environment.
 
 ---
 
@@ -2424,6 +2889,74 @@ refund handling
 failed payments
 access granting
 ```
+
+Phase 10 progress update:
+- Admin analytics overview and lesson-list query failures now remain visible in the
+  analytics page instead of being silently rendered as empty results.
+- Analytics diagnostics preserve structured Supabase error fields in server logs,
+  while the admin UI receives a readable failure message.
+- Lesson analytics now shows an explicit empty state when no published lessons are
+  available, and payment analytics distinguishes an empty lesson-sales dataset from
+  a failed query.
+- Lesson and payment analytics failures now include local Try again actions, allowing
+  admins to recover from transient RPC errors without leaving the analytics page or
+  losing the selected lesson.
+- Overview analytics failures now include a page-refresh recovery action, and lesson
+  analytics ignores stale responses when admins switch lessons quickly.
+- Lesson and payment analytics RPC responses are now shape-checked before entering
+  the UI, so malformed backend payloads produce explicit recovery errors instead of
+  causing invalid cards, tables, or client rendering failures.
+- Server-loaded overview analytics and published-lesson options are now validated
+  before being passed to the client, preventing malformed or incomplete query results
+  from appearing as trustworthy analytics.
+- Overview numeric values are normalized from either PostgreSQL numbers or numeric
+  strings before validation, preserving compatibility with Supabase numeric responses
+  without allowing non-finite values into the analytics UI.
+- Analytics tabs are now represented in the URL, with the selected lesson preserved
+  for the lesson tab; admins can bookmark, refresh, or share a specific analytics
+  view without losing context.
+- Payment and access filters are also preserved in the URL, so lesson, status, and
+  payment-method transaction filters survive navigation, refreshes, and bookmarks.
+- Payment analytics now shows the filtered transaction count, active lesson context,
+  active-filter count, and a one-click Clear filters action.
+- Payment filters from stale or manually edited URLs are now validated against the
+  loaded lessons, supported statuses, and available methods, then normalized back to
+  an all-values view instead of showing misleading zero results.
+- The analytics hardening slice passes targeted ESLint, `git diff --check`, and the
+  production build.
+
+Phase 9 public-entry update:
+- The root `/` route is now a public student-facing course homepage rather than an
+  immediate login redirect.
+- Unauthenticated visitors can browse published lesson previews, but lesson cards
+  send them to login before any protected lesson content, video, homework, purchase,
+  or progress data is exposed.
+- Authenticated visitors can open the protected lesson route or continue to their
+  dashboard from the homepage; middleware still protects all non-public routes.
+
+Phase 11 security audit:
+- A read-only audit found no high-confidence vulnerabilities in the reviewed
+  application changes.
+- The repository does not contain the baseline schema, RLS policies, or definitions
+  for many security-critical RPCs, so ownership, answer-key privacy, Storage policy,
+  Mux authorization, admin RPC authorization, and cross-student isolation remain
+  deployment-level verification requirements rather than claims of confirmed safety.
+
+Phase 12 UX / QA:
+- Shared logout failures now show an inline accessible recovery message instead of
+  being console-only.
+- Public homepage lesson previews, analytics recovery states, URL filters, tab
+  semantics, and student-management regression behavior passed targeted validation.
+- Targeted ESLint, `git diff --check`, the student-management regression suite (9/9),
+  and production builds pass locally.
+
+Phase 13 status:
+- Real OTP migration remains intentionally blocked. The application-side change was
+  not applied because the required Supabase Phone Auth/Auth Hook configuration,
+  WhatsApp-primary/SMS-fallback provider, rate limiting, and live existing-user
+  migration verification are not available in this repository.
+- The current mobile + password login and development signup/reset flow remain
+  unchanged until that deployment configuration and migration plan are approved.
 
 ---
 
@@ -2628,4 +3161,102 @@ Phase 4 — Lesson Management Polish update:
 - Existing pricing, publish state, lesson content, homework, and Mux video controls remain
   available in the same lesson-management flow.
 - The targeted lesson lint pass and production build pass locally.
-The next roadmap milestone is Phase 5 — Video Complete.
+
+Phase 5 — Video Complete update:
+- Student lesson routes now hide unpublished lessons from non-admin users, even when a
+  draft slug is known.
+- The programming curriculum now reads stored video progress and shows in-progress,
+  completed, and continue/review states on lesson cards.
+- Existing Mux direct upload, processing polling, signed playback tokens, paid-access
+  checks, resume position, actual-watch accumulation, and completion RPC flow remain wired.
+- Targeted video lint and production build pass locally.
+
+Phase 6 — Manual Access / Payments Polish update:
+- Existing manual grant/revoke access flow supports individual lesson access, payment
+  method, amount, payment notes, and manual-access history.
+- Access-page database read failures now render an explicit error instead of appearing as
+  empty records.
+- Grant validation rejects non-finite amounts and non-complimentary zero-value payments.
+- Duplicate grants and grant/revoke RPC failures now surface clearer user-facing errors
+  while retaining detailed browser diagnostics.
+- Lesson selection is ordered by curriculum unit and lesson number.
+- Targeted access lint and production build pass locally.
+Phase 7 — Homework Complete progress update:
+- Student submission now blocks locally when a required question is unanswered, before
+  creating or submitting an attempt.
+- File-upload questions remain explicitly unsupported; published homework can no longer
+  contain them, while drafts may still be used for future implementation work.
+- Grading now rejects non-finite or out-of-range manual scores and refuses to publish a
+  submission that is no longer in the submitted state.
+- Student homework loading now surfaces database/RPC failures instead of silently showing
+  an empty question set, missing choices, or incomplete saved answers.
+- Final submission now stops if any written answer fails to save, preventing a submitted
+  attempt from being missing the latest text or code response.
+- Student submission now validates attempt IDs and final RPC response shapes and ignores
+  duplicate submit clicks while a submission is already being processed.
+- Grading now creates a duplicate-safe student notification linking to the graded
+  homework result after a successful grade publication; notification failures are
+  surfaced without hiding the published grade.
+- The student dashboard now surfaces homework submission, homework, and related lesson
+  query failures instead of silently hiding recent homework activity.
+- Homework builder saves now reject non-finite, non-positive question points and invalid
+  positive total scores while still allowing an empty draft to be saved.
+- Homework builder saves now validate malformed due dates before converting them to
+  database timestamps; point validation applies to drafts as well as published work.
+- Admin homework-management and edit pages now surface lesson/homework query failures
+  instead of rendering an empty assignment list or treating a database outage as
+  "no homework."
+- The admin grading queue now fails explicitly when submissions or their student,
+  homework, lesson, or quiz records cannot be loaded, preventing incomplete grading
+  rows from appearing as valid work.
+- Individual grading pages now distinguish a missing submission from an RPC,
+  authorization, or database failure instead of converting every failure to a 404.
+- Targeted homework lint, diff checks, and production build pass locally.
+- Phase 7 is complete for the current development architecture. File-upload questions
+  remain intentionally deferred until Supabase Storage upload, ownership validation, and
+  admin download/view flows are designed and implemented.
+- Notification delivery has been implemented in
+  supabase/migrations/202609290004_homework_grade_notifications.sql and verified by the
+  user in the live application.
+The next roadmap milestone is Phase 8 — Quizzes Complete.
+
+Phase 8 — Quizzes Complete progress update:
+- Quiz answer autosave failures are now treated as submission-blocking failures; the
+  student receives an explicit error instead of submitting with potentially stale
+  written/code answers.
+- Quiz submission now validates the RPC response shape before treating the attempt as
+  submitted.
+- Quiz builder validation now rejects invalid time limits, maximum-attempt values,
+  passing percentages, non-finite or non-positive question points, malformed MCQ
+  correctness, and missing True/False correctness.
+- Quiz result access now respects `show_results_immediately` for ungraded attempts, and
+  hidden correct answers no longer reveal correctness through MCQ styling.
+- Quiz attempt loading now distinguishes RPC/database failures from missing attempts,
+  validates the returned attempt/question payload, and still rejects attempts belonging
+  to a different quiz.
+- Quiz grading pages now surface RPC/database failures instead of converting them to
+  404 responses, validate grading payloads, and reject invalid automatic scores before
+  publishing manual grades.
+- Quiz timeout handling now submits once when the timer reaches zero, clearly tells the
+  student that time expired, and continues with the last successfully saved answers if a
+  final text/code autosave fails during automatic submission. Manual submission still
+  blocks when answer persistence fails.
+- The student quiz landing page now surfaces published-quiz and attempt-query failures
+  explicitly and validates the attempt response before calculating remaining attempts,
+  preventing database failures from appearing as an empty quiz history.
+- Student and admin quiz list pages now surface profile/query failures instead of
+  rendering incomplete empty states.
+- Quiz result loading now distinguishes RPC/database failures from missing results and
+  validates the result payload before rendering.
+- Expired in-progress attempts no longer create a client-side "Continue Quiz" loop; the
+  landing page shows that finalization is pending and offers a refresh action.
+- Phase 8 is complete for the current repository architecture: builder validation,
+  publishing, attempt UI, timer behavior, autosave, automatic grading surfaces, manual
+  grading validation, result security presentation, answer review rules, and timeout
+  handling have been audited and hardened.
+- The server-side Supabase RPC implementations for attempt limits, ownership,
+  `expires_at` enforcement, and result authorization are not present in the checked-in
+  migrations, so their live enforcement remains an operational verification item rather
+  than a locally testable code path.
+- Targeted quiz lint and production build pass locally; the existing timer effect
+  dependency warning remains.

@@ -44,7 +44,6 @@ export default async function OnboardingPage() {
       guardian_phone,
       referral_source,
       phone,
-      phone_verified_at,
       onboarding_completed
     `)
         .eq(
@@ -54,21 +53,32 @@ export default async function OnboardingPage() {
         .single();
 
 
-    if (
-        error ||
-        !profile
-    ) {
+    if (error) {
 
         console.error(
             "Could not load onboarding profile:",
-            error
+            {
+                code:
+                    error.code,
+                message:
+                    error.message,
+                details:
+                    error.details,
+                hint:
+                    error.hint,
+            }
         );
 
+        throw new Error(
+            "Unable to load your onboarding profile right now."
+        );
+    }
+
+    if (!profile) {
         redirect(
             "/auth/login"
         );
     }
-
 
     if (
         profile.onboarding_completed

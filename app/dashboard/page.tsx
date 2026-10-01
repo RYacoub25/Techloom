@@ -26,6 +26,19 @@ type LessonRow = {
     lesson_number: number | null;
 };
 
+type QuizActivityRow = {
+    id: string;
+    quiz_id: string;
+    attempt_number: number;
+    status: string;
+    percentage: number | null;
+};
+
+type QuizRow = {
+    id: string;
+    title: string;
+};
+
 
 export default async function DashboardPage() {
     const supabase =
@@ -48,6 +61,7 @@ export default async function DashboardPage() {
 
     const {
         data: profile,
+        error: profileError,
     } = await supabase
         .from("profiles")
         .select(`
@@ -58,6 +72,16 @@ export default async function DashboardPage() {
         .eq("id", user.id)
         .single();
 
+
+    if (profileError) {
+        console.error(
+            "Could not load dashboard profile:",
+            profileError
+        );
+        throw new Error(
+            "Unable to load your profile right now."
+        );
+    }
 
     if (!profile) {
         redirect("/auth/login");
@@ -80,6 +104,7 @@ export default async function DashboardPage() {
 
     const {
         count: totalLessons,
+        error: totalLessonsError,
     } = await supabase
         .from("lessons")
         .select("id", {
@@ -88,6 +113,15 @@ export default async function DashboardPage() {
         })
         .eq("is_published", true);
 
+    if (totalLessonsError) {
+        console.error(
+            "Could not load total lessons:",
+            totalLessonsError
+        );
+        throw new Error(
+            "Unable to load your course progress right now."
+        );
+    }
 
     // =====================================================
     // COMPLETED LESSONS
@@ -95,6 +129,7 @@ export default async function DashboardPage() {
 
     const {
         count: completedLessons,
+        error: completedLessonsError,
     } = await supabase
         .from("lesson_progress")
         .select("id", {
@@ -111,6 +146,15 @@ export default async function DashboardPage() {
             null
         );
 
+    if (completedLessonsError) {
+        console.error(
+            "Could not load completed lessons:",
+            completedLessonsError
+        );
+        throw new Error(
+            "Unable to load your course progress right now."
+        );
+    }
 
     // =====================================================
     // RECENT PROGRESS
@@ -118,6 +162,7 @@ export default async function DashboardPage() {
 
     const {
         data: progressRows,
+        error: progressError,
     } = await supabase
         .from("lesson_progress")
         .select(`
@@ -139,6 +184,15 @@ export default async function DashboardPage() {
         )
         .limit(10);
 
+    if (progressError) {
+        console.error(
+            "Could not load dashboard progress:",
+            progressError
+        );
+        throw new Error(
+            "Unable to load your learning progress right now."
+        );
+    }
 
     const progress =
         (progressRows ?? []) as ProgressRow[];
@@ -157,6 +211,7 @@ export default async function DashboardPage() {
 
         const {
             data,
+            error: lessonsError,
         } = await supabase
             .from("lessons")
             .select(`
@@ -172,6 +227,15 @@ export default async function DashboardPage() {
                 lessonIds
             );
 
+        if (lessonsError) {
+            console.error(
+                "Could not load dashboard lessons:",
+                lessonsError
+            );
+            throw new Error(
+                "Unable to load your recent lessons right now."
+            );
+        }
 
         lessons =
             (data ?? []) as LessonRow[];
@@ -213,6 +277,7 @@ export default async function DashboardPage() {
 
     const {
         data: submissionRows,
+        error: submissionsError,
     } = await supabase
         .from("homework_submissions")
         .select(`
@@ -234,6 +299,16 @@ export default async function DashboardPage() {
             }
         )
         .limit(4);
+
+    if (submissionsError) {
+        console.error(
+            "Could not load dashboard homework submissions:",
+            submissionsError
+        );
+        throw new Error(
+            "Unable to load your homework activity right now."
+        );
+    }
 
 
     const submissions =
@@ -263,6 +338,7 @@ export default async function DashboardPage() {
 
         const {
             data: homeworks,
+            error: homeworksError,
         } = await supabase
             .from("homeworks")
             .select(`
@@ -275,6 +351,16 @@ export default async function DashboardPage() {
                 "id",
                 homeworkIds
             );
+
+        if (homeworksError) {
+            console.error(
+                "Could not load dashboard homework:",
+                homeworksError
+            );
+            throw new Error(
+                "Unable to load your homework activity right now."
+            );
+        }
 
         const homeworkLessonIds =
             (homeworks ?? []).map(
@@ -294,6 +380,7 @@ export default async function DashboardPage() {
 
             const {
                 data: extraLessons,
+                error: extraLessonsError,
             } = await supabase
                 .from("lessons")
                 .select(`
@@ -308,6 +395,16 @@ export default async function DashboardPage() {
                     "id",
                     missingLessonIds
                 );
+
+            if (extraLessonsError) {
+                console.error(
+                    "Could not load dashboard homework lessons:",
+                    extraLessonsError
+                );
+                throw new Error(
+                    "Unable to load your homework lessons right now."
+                );
+            }
 
 
             for (
@@ -341,6 +438,7 @@ export default async function DashboardPage() {
 
     const {
         data: notifications,
+        error: notificationsError,
     } = await supabase
         .from("notifications")
         .select(`
@@ -363,6 +461,78 @@ export default async function DashboardPage() {
         )
         .limit(3);
 
+    if (notificationsError) {
+        console.error(
+            "Could not load dashboard notifications:",
+            notificationsError
+        );
+        throw new Error(
+            "Unable to load your notifications right now."
+        );
+    }
+
+    const {
+        data: quizAttempts,
+        error: quizAttemptsError,
+    } = await supabase
+        .from("quiz_attempts")
+        .select(`
+      id,
+      quiz_id,
+      attempt_number,
+      status,
+      percentage
+    `)
+        .eq("student_id", user.id)
+        .order("attempt_number", {
+            ascending: false,
+        })
+        .limit(4);
+
+    if (quizAttemptsError) {
+        console.error(
+            "Could not load dashboard quiz activity:",
+            quizAttemptsError
+        );
+        throw new Error(
+            "Unable to load your quiz activity right now."
+        );
+    }
+
+    const quizActivity =
+        (quizAttempts ?? []) as QuizActivityRow[];
+
+    const quizIds = quizActivity.map(
+        (attempt) => attempt.quiz_id
+    );
+
+    let quizMap = new Map<string, QuizRow>();
+
+    if (quizIds.length > 0) {
+        const {
+            data: quizzes,
+            error: quizzesError,
+        } = await supabase
+            .from("quizzes")
+            .select("id, title")
+            .in("id", quizIds);
+
+        if (quizzesError) {
+            console.error(
+                "Could not load dashboard quizzes:",
+                quizzesError
+            );
+            throw new Error(
+                "Unable to load your quiz activity right now."
+            );
+        }
+
+        quizMap = new Map(
+            (quizzes ?? []).map(
+                (quiz) => [quiz.id, quiz]
+            )
+        );
+    }
 
     const firstName =
         profile.full_name
@@ -725,6 +895,84 @@ export default async function DashboardPage() {
 
                     </section>
 
+                    {/* QUIZZES */}
+
+                    <section className="rounded-[30px] border border-white/10 bg-[#0b1020] p-6 sm:p-7">
+                        <div className="flex items-center justify-between gap-4">
+                            <div>
+                                <p className="text-xs font-semibold tracking-[0.18em] text-[#00E5FF]">
+                                    QUIZZES
+                                </p>
+                                <h2 className="mt-2 text-xl font-semibold">
+                                    Recent activity
+                                </h2>
+                            </div>
+
+                            <Link
+                                href="/quizzes"
+                                className="text-xs font-medium text-[#00E5FF]"
+                            >
+                                View all →
+                            </Link>
+                        </div>
+
+                        <div className="mt-6 space-y-3">
+                            {quizActivity.length > 0 ? (
+                                quizActivity.map((attempt) => {
+                                    const quiz = quizMap.get(
+                                        attempt.quiz_id
+                                    );
+
+                                    if (!quiz) {
+                                        return null;
+                                    }
+
+                                    return (
+                                        <Link
+                                            key={attempt.id}
+                                            href={`/quizzes/${quiz.id}`}
+                                            className="flex items-center justify-between gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 transition hover:bg-white/[0.04]"
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="truncate text-sm font-medium">
+                                                    {quiz.title}
+                                                </p>
+                                                <p className="mt-1 text-xs capitalize text-white/30">
+                                                    Attempt {attempt.attempt_number}{" "}
+                                                    ·{" "}
+                                                    {attempt.status.replace(
+                                                        "_",
+                                                        " "
+                                                    )}
+                                                </p>
+                                            </div>
+
+                                            {attempt.percentage != null && (
+                                                <span className="shrink-0 font-semibold text-[#C6FF00]">
+                                                    {Number(
+                                                        attempt.percentage
+                                                    )}%
+                                                </span>
+                                            )}
+                                        </Link>
+                                    );
+                                })
+                            ) : (
+                                <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center">
+                                    <p className="text-sm text-white/35">
+                                        No quiz activity yet.
+                                    </p>
+                                    <Link
+                                        href="/quizzes"
+                                        className="mt-4 inline-block text-sm font-medium text-[#00E5FF]"
+                                    >
+                                        Browse quizzes →
+                                    </Link>
+                                </div>
+                            )}
+                        </div>
+                    </section>
+
 
                     {/* NOTIFICATIONS */}
 
@@ -739,7 +987,7 @@ export default async function DashboardPage() {
                                 </p>
 
                                 <h2 className="mt-2 text-xl font-semibold">
-                                    What's new
+                                    What&apos;s new
                                 </h2>
 
                             </div>

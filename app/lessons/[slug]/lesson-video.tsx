@@ -76,6 +76,11 @@ export default function LessonVideo({
         initialProgress?.completed ?? false
     );
 
+    const [
+        saveError,
+        setSaveError,
+    ] = useState<string | null>(null);
+
 
     /*
      * Real playback accumulated since
@@ -208,19 +213,33 @@ export default function LessonVideo({
 
                     console.error(
                         "Could not save lesson progress:",
-                        error
+                        {
+                            code:
+                                error.code,
+                            message:
+                                error.message,
+                            details:
+                                error.details,
+                            hint:
+                                error.hint,
+                        }
                     );
 
 
                     watchedDeltaRef.current +=
                         delta;
 
+                    setSaveError(
+                        "Video progress could not be saved. Keep this page open and try again."
+                    );
 
                     savingRef.current =
                         false;
 
                     return;
                 }
+
+                setSaveError(null);
 
 
                 const result =
@@ -683,6 +702,15 @@ export default function LessonVideo({
                         />
 
                     </div>
+
+                    {saveError && (
+                        <p
+                            role="alert"
+                            className="mt-3 text-xs text-amber-200"
+                        >
+                            {saveError}
+                        </p>
+                    )}
 
                 </div>
 

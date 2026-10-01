@@ -1,6 +1,7 @@
 "use client";
 
 import {
+    useEffect,
     useMemo,
     useState,
 } from "react";
@@ -71,33 +72,103 @@ type PaymentAnalyticsData = {
     lessons: LessonPaymentRow[];
 };
 
+type PaymentFilters = {
+    lesson: string;
+    status: string;
+    method: string;
+};
+
+const paymentStatuses = [
+    "paid",
+    "pending",
+    "failed",
+    "refunded",
+];
+
 
 export default function PaymentAnalytics({
     data,
     loading,
     error,
+    onRetry,
+    initialFilters,
+    onFiltersChange,
 }: {
     data: PaymentAnalyticsData | null;
     loading: boolean;
     error: string | null;
+    onRetry: () => void;
+    initialFilters: PaymentFilters;
+    onFiltersChange: (filters: PaymentFilters) => void;
 }) {
 
     const [
         selectedLesson,
         setSelectedLesson,
-    ] = useState("all");
+    ] = useState(
+        initialFilters.lesson
+    );
 
 
     const [
         selectedStatus,
         setSelectedStatus,
-    ] = useState("all");
+    ] = useState(
+        initialFilters.status
+    );
 
 
     const [
         selectedMethod,
         setSelectedMethod,
-    ] = useState("all");
+    ] = useState(
+        initialFilters.method
+    );
+
+    function changeFilters(
+        next: Partial<PaymentFilters>
+    ) {
+        const filters = {
+            lesson:
+                next.lesson ??
+                selectedLesson,
+            status:
+                next.status ??
+                selectedStatus,
+            method:
+                next.method ??
+                selectedMethod,
+        };
+
+        setSelectedLesson(
+            filters.lesson
+        );
+        setSelectedStatus(
+            filters.status
+        );
+        setSelectedMethod(
+            filters.method
+        );
+        onFiltersChange(
+            filters
+        );
+    }
+
+    const activeFilterCount = [
+        selectedLesson,
+        selectedStatus,
+        selectedMethod,
+    ].filter(
+        (value) =>
+            value !== "all"
+    ).length;
+
+    const selectedLessonTitle =
+        data?.lessons.find(
+            (lesson) =>
+                lesson.id ===
+                selectedLesson
+        )?.title;
 
 
     const paymentMethods =
@@ -131,6 +202,70 @@ export default function PaymentAnalytics({
                 data,
             ]
         );
+
+    useEffect(() => {
+        if (!data) {
+            return;
+        }
+
+        const validLesson =
+            selectedLesson === "all" ||
+            data.lessons.some(
+                (lesson) =>
+                    lesson.id ===
+                    selectedLesson
+            );
+        const validStatus =
+            selectedStatus === "all" ||
+            paymentStatuses.includes(
+                selectedStatus
+            );
+        const validMethod =
+            selectedMethod === "all" ||
+            paymentMethods.includes(
+                selectedMethod
+            );
+
+        if (
+            validLesson &&
+            validStatus &&
+            validMethod
+        ) {
+            return;
+        }
+
+        const normalizedFilters = {
+            lesson: validLesson
+                ? selectedLesson
+                : "all",
+            status: validStatus
+                ? selectedStatus
+                : "all",
+            method: validMethod
+                ? selectedMethod
+                : "all",
+        };
+
+        setSelectedLesson(
+            normalizedFilters.lesson
+        );
+        setSelectedStatus(
+            normalizedFilters.status
+        );
+        setSelectedMethod(
+            normalizedFilters.method
+        );
+        onFiltersChange(
+            normalizedFilters
+        );
+    }, [
+        data,
+        onFiltersChange,
+        paymentMethods,
+        selectedLesson,
+        selectedMethod,
+        selectedStatus,
+    ]);
 
 
     const filteredTransactions =
@@ -211,8 +346,18 @@ export default function PaymentAnalytics({
     if (error) {
 
         return (
-            <div className="rounded-[24px] border border-red-400/20 bg-red-400/[0.05] p-5 text-sm text-red-300">
-                {error}
+            <div
+                role="alert"
+                className="rounded-[24px] border border-red-400/20 bg-red-400/[0.05] p-5 text-sm text-red-300"
+            >
+                <p>{error}</p>
+                <button
+                    type="button"
+                    onClick={onRetry}
+                    className="mt-4 min-h-10 rounded-xl border border-red-300/30 px-4 text-sm font-semibold text-red-100 transition hover:bg-red-300/10"
+                >
+                    Try again
+                </button>
             </div>
         );
 
@@ -349,7 +494,8 @@ export default function PaymentAnalytics({
                 </h3>
 
 
-                <div className="mt-5 overflow-x-auto rounded-[26px] border border-white/10 bg-[#0b1020]">
+                {data.lessons.length > 0 ? (
+                    <div className="mt-5 overflow-x-auto rounded-[26px] border border-white/10 bg-[#0b1020]">
 
                     <table className="w-full min-w-[850px]">
 
@@ -444,7 +590,12 @@ export default function PaymentAnalytics({
 
                     </table>
 
-                </div>
+                    </div>
+                ) : (
+                    <div className="mt-5 rounded-[26px] border border-dashed border-white/10 p-10 text-center text-sm text-white/35">
+                        No lesson sales data is available yet.
+                    </div>
+                )}
 
             </section>
 
@@ -482,10 +633,10 @@ export default function PaymentAnalytics({
                             onChange={(
                                 event
                             ) =>
-                                setSelectedLesson(
-                                    event.target.value
-                                )
-                            }
+                                    changeFilters({
+                                        lesson:
+                                            event.target.value,
+                                    })}
                             className="min-h-11 rounded-xl border border-white/10 bg-[#0b1020] px-3 text-sm text-white outline-none"
                         >
 
@@ -521,10 +672,10 @@ export default function PaymentAnalytics({
                             onChange={(
                                 event
                             ) =>
-                                setSelectedMethod(
-                                    event.target.value
-                                )
-                            }
+                                    changeFilters({
+                                        method:
+                                            event.target.value,
+                                    })}
                             className="min-h-11 rounded-xl border border-white/10 bg-[#0b1020] px-3 text-sm text-white outline-none"
                         >
 
@@ -562,10 +713,10 @@ export default function PaymentAnalytics({
                             onChange={(
                                 event
                             ) =>
-                                setSelectedStatus(
-                                    event.target.value
-                                )
-                            }
+                                    changeFilters({
+                                        status:
+                                            event.target.value,
+                                    })}
                             className="min-h-11 rounded-xl border border-white/10 bg-[#0b1020] px-3 text-sm text-white outline-none"
                         >
 
@@ -573,25 +724,68 @@ export default function PaymentAnalytics({
                                 All statuses
                             </option>
 
-                            <option value="paid">
-                                Paid
-                            </option>
-
-                            <option value="pending">
-                                Pending
-                            </option>
-
-                            <option value="failed">
-                                Failed
-                            </option>
-
-                            <option value="refunded">
-                                Refunded
-                            </option>
+                            {paymentStatuses.map(
+                                (status) => (
+                                    <option
+                                        key={status}
+                                        value={status}
+                                    >
+                                        {status
+                                            .charAt(0)
+                                            .toUpperCase() +
+                                            status.slice(1)}
+                                    </option>
+                                )
+                            )}
 
                         </select>
 
                     </div>
+
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+
+                    <span className="text-white/35">
+                        Showing{" "}
+                        <span className="font-semibold text-white/70">
+                            {filteredTransactions.length}
+                        </span>{" "}
+                        of{" "}
+                        <span className="font-semibold text-white/70">
+                            {data.transactions.length}
+                        </span>{" "}
+                        transactions
+                    </span>
+
+                    {activeFilterCount > 0 && (
+                        <>
+                            <span className="text-white/20">·</span>
+                            <span className="text-[#A99AFF]">
+                                {activeFilterCount} filter
+                                {activeFilterCount === 1 ? "" : "s"} active
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    changeFilters({
+                                        lesson: "all",
+                                        status: "all",
+                                        method: "all",
+                                    })
+                                }
+                                className="min-h-8 rounded-lg border border-white/10 px-3 font-semibold text-white/65 transition hover:bg-white/5 hover:text-white"
+                            >
+                                Clear filters
+                            </button>
+                        </>
+                    )}
+
+                    {selectedLessonTitle && (
+                        <span className="text-white/25">
+                            Lesson: {selectedLessonTitle}
+                        </span>
+                    )}
 
                 </div>
 

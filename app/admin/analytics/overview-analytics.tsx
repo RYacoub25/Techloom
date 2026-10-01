@@ -12,15 +12,27 @@ type OverviewData = {
 
 export default function OverviewAnalytics({
     data,
+    onRetry,
 }: {
     data: OverviewData | null;
+    onRetry: () => void;
 }) {
 
     if (!data) {
 
         return (
-            <div className="rounded-[28px] border border-red-400/20 bg-red-400/[0.04] p-6 text-sm text-red-300">
-                Analytics could not be loaded.
+            <div
+                role="alert"
+                className="rounded-[28px] border border-red-400/20 bg-red-400/[0.04] p-6 text-sm text-red-300"
+            >
+                <p>Analytics could not be loaded.</p>
+                <button
+                    type="button"
+                    onClick={onRetry}
+                    className="mt-4 min-h-10 rounded-xl border border-red-300/30 px-4 text-sm font-semibold text-red-100 transition hover:bg-red-300/10"
+                >
+                    Try again
+                </button>
             </div>
         );
 

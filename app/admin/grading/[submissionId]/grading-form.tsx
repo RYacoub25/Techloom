@@ -213,6 +213,16 @@ export default function GradingForm({
     async function publishGrade() {
         setError("");
 
+        if (
+            gradingData.submission.status !==
+            "submitted"
+        ) {
+            setError(
+                "This submission is no longer awaiting grading."
+            );
+            return;
+        }
+
 
         for (
             const question of
@@ -233,9 +243,15 @@ export default function GradingForm({
             }
 
 
+            const numericValue =
+                Number(value);
+
             if (
-                Number(value) < 0 ||
-                Number(value) >
+                !Number.isFinite(
+                    numericValue
+                ) ||
+                numericValue < 0 ||
+                numericValue >
                 question.points
             ) {
                 setError(
@@ -259,7 +275,7 @@ export default function GradingForm({
                     awarded_points:
                         Number(
                             scores[
-                            question.id
+                                question.id
                             ]
                         ),
 
@@ -299,6 +315,27 @@ export default function GradingForm({
                 gradeError.message
             );
 
+            return;
+        }
+
+        const {
+            error: notificationError,
+        } = await supabase.rpc(
+            "create_homework_graded_notification",
+            {
+                p_submission_id:
+                    gradingData.submission.id,
+            }
+        );
+
+        if (notificationError) {
+            console.error(
+                "Grade published, but notification creation failed:",
+                notificationError
+            );
+            setError(
+                `Grade published, but the student notification could not be created: ${notificationError.message}`
+            );
             return;
         }
 

@@ -22,7 +22,10 @@ export default async function EditHomeworkPage({
         await createClient();
 
 
-    const { data: lesson } =
+    const {
+        data: lesson,
+        error: lessonError,
+    } =
         await supabase
             .from("lessons")
             .select(`
@@ -32,6 +35,16 @@ export default async function EditHomeworkPage({
       `)
             .eq("id", lessonId)
             .single();
+
+    if (lessonError) {
+        console.error(
+            "Could not load lesson for homework editing:",
+            lessonError
+        );
+        throw new Error(
+            "Unable to load this lesson right now."
+        );
+    }
 
     if (!lesson) {
         notFound();

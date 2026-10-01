@@ -9,6 +9,10 @@ import {
     createClient,
 } from "@/lib/supabase/client";
 
+import {
+    normalizeEgyptPhone,
+} from "@/lib/phone";
+
 
 type Profile = {
 
@@ -268,6 +272,15 @@ export default function ProfileForm({
 
         }
 
+        if (
+            !city.trim()
+        ) {
+            setError(
+                "Enter your city or area."
+            );
+            return;
+        }
+
 
         if (
             !governorate
@@ -279,6 +292,26 @@ export default function ProfileForm({
 
             return;
 
+        }
+
+        if (
+            !guardianName.trim()
+        ) {
+            setError(
+                "Enter the guardian's name."
+            );
+            return;
+        }
+
+        if (
+            !normalizeEgyptPhone(
+                guardianPhone
+            )
+        ) {
+            setError(
+                "Enter a valid Egyptian guardian mobile number."
+            );
+            return;
         }
 
 
@@ -312,7 +345,9 @@ export default function ProfileForm({
                     guardianName.trim(),
 
                 p_guardian_phone:
-                    guardianPhone.trim(),
+                    normalizeEgyptPhone(
+                        guardianPhone
+                    ),
 
                 p_referral_source:
                     referralSource,
@@ -429,6 +464,7 @@ export default function ProfileForm({
                                 setFullName
                             }
                             placeholder="Ahmed Mohamed Hassan"
+                            autoComplete="name"
                             required
                         />
 
@@ -443,6 +479,7 @@ export default function ProfileForm({
                             }
                             placeholder="ahmed@example.com"
                             type="email"
+                            autoComplete="email"
                             required
                         />
 
@@ -465,6 +502,7 @@ export default function ProfileForm({
                                 setSchoolName
                             }
                             placeholder="Your school"
+                            autoComplete="organization"
                             required
                         />
 
@@ -531,6 +569,7 @@ export default function ProfileForm({
                                 setCity
                             }
                             placeholder="New Cairo"
+                            autoComplete="address-level2"
                             required
                         />
 
@@ -557,6 +596,7 @@ export default function ProfileForm({
                                     setGuardianName
                                 }
                                 placeholder="Mohamed Hassan"
+                                autoComplete="name"
                                 required
                             />
 
@@ -571,6 +611,7 @@ export default function ProfileForm({
                                 }
                                 placeholder="01xxxxxxxxx"
                                 type="tel"
+                                autoComplete="tel"
                                 required
                             />
 
@@ -637,7 +678,11 @@ export default function ProfileForm({
 
                     {error && (
 
-                        <div className="mt-6 rounded-xl border border-red-400/20 bg-red-400/[0.06] px-4 py-3 text-sm text-red-300">
+                        <div
+                            role="alert"
+                            aria-live="polite"
+                            className="mt-6 rounded-xl border border-red-400/20 bg-red-400/[0.06] px-4 py-3 text-sm text-red-300"
+                        >
                             {error}
                         </div>
 
@@ -646,7 +691,11 @@ export default function ProfileForm({
 
                     {success && (
 
-                        <div className="mt-6 rounded-xl border border-[#C6FF00]/20 bg-[#C6FF00]/[0.05] px-4 py-3 text-sm text-[#C6FF00]">
+                        <div
+                            role="status"
+                            aria-live="polite"
+                            className="mt-6 rounded-xl border border-[#C6FF00]/20 bg-[#C6FF00]/[0.05] px-4 py-3 text-sm text-[#C6FF00]"
+                        >
                             {success}
                         </div>
 
@@ -679,6 +728,7 @@ function Field({
     value,
     onChange,
     placeholder,
+    autoComplete,
     type = "text",
     required = false,
 }: {
@@ -691,6 +741,8 @@ function Field({
         void;
 
     placeholder?: string;
+
+    autoComplete?: string;
 
     type?: string;
 
@@ -721,6 +773,9 @@ function Field({
                 }
                 placeholder={
                     placeholder
+                }
+                autoComplete={
+                    autoComplete
                 }
                 required={
                     required

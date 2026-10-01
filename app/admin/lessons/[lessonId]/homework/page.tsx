@@ -13,7 +13,10 @@ export default async function LessonHomeworkPage({
 
     const supabase = await createClient();
 
-    const { data: lesson } = await supabase
+    const {
+        data: lesson,
+        error: lessonError,
+    } = await supabase
         .from("lessons")
         .select(`
       id,
@@ -24,11 +27,24 @@ export default async function LessonHomeworkPage({
         .eq("id", lessonId)
         .single();
 
+    if (lessonError) {
+        console.error(
+            "Could not load lesson for homework management:",
+            lessonError
+        );
+        throw new Error(
+            "Unable to load this lesson right now."
+        );
+    }
+
     if (!lesson) {
         notFound();
     }
 
-    const { data: homeworks } = await supabase
+    const {
+        data: homeworks,
+        error: homeworksError,
+    } = await supabase
         .from("homeworks")
         .select(`
       id,
@@ -43,6 +59,16 @@ export default async function LessonHomeworkPage({
         .order("created_at", {
             ascending: false,
         });
+
+    if (homeworksError) {
+        console.error(
+            "Could not load homework for management:",
+            homeworksError
+        );
+        throw new Error(
+            "Unable to load this lesson's homework right now."
+        );
+    }
 
     return (
         <main className="mx-auto max-w-6xl px-6 py-14">

@@ -63,10 +63,18 @@ export default async function QuizzesPage() {
         .maybeSingle();
 
 
-    if (
-        profileError ||
-        !profile
-    ) {
+    if (profileError) {
+        console.error(
+            "Could not load student profile:",
+            profileError
+        );
+
+        throw new Error(
+            "Unable to load your profile right now."
+        );
+    }
+
+    if (!profile) {
         redirect("/auth/login");
     }
 
@@ -127,11 +135,25 @@ export default async function QuizzesPage() {
             "Failed to load quizzes:",
             quizError
         );
+
+        throw new Error(
+            "Unable to load quizzes right now."
+        );
     }
 
+    if (!Array.isArray(quizRows)) {
+        console.error(
+            "Quiz list response was incomplete:",
+            quizRows
+        );
+
+        throw new Error(
+            "The quiz list response was incomplete."
+        );
+    }
 
     const quizzes =
-        (quizRows ?? []) as QuizRow[];
+        quizRows as QuizRow[];
 
 
     // =====================================================
@@ -169,11 +191,25 @@ export default async function QuizzesPage() {
             "Failed to load quiz attempts:",
             attemptError
         );
+
+        throw new Error(
+            "Unable to load your quiz attempts right now."
+        );
     }
 
+    if (!Array.isArray(attemptRows)) {
+        console.error(
+            "Quiz attempt list response was incomplete:",
+            attemptRows
+        );
+
+        throw new Error(
+            "The quiz attempt list response was incomplete."
+        );
+    }
 
     const attempts =
-        (attemptRows ?? []) as AttemptRow[];
+        attemptRows as AttemptRow[];
 
 
     // =====================================================

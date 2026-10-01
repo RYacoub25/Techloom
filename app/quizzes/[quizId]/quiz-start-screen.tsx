@@ -37,6 +37,24 @@ type Attempt = {
     expires_at: string | null;
 };
 
+function isAttemptExpired(
+    attempt: Attempt
+) {
+    return (
+        attempt.status ===
+            "in_progress" &&
+        attempt.expires_at !== null &&
+        Number.isFinite(
+            Date.parse(
+                attempt.expires_at
+            )
+        ) &&
+        Date.parse(
+            attempt.expires_at
+        ) <= Date.now()
+    );
+}
+
 
 export default function QuizStartScreen({
     quiz,
@@ -68,7 +86,14 @@ export default function QuizStartScreen({
         attempts.find(
             (attempt) =>
                 attempt.status ===
-                "in_progress"
+                "in_progress" &&
+                !isAttemptExpired(attempt)
+        );
+
+    const expiredAttempt =
+        attempts.find(
+            (attempt) =>
+                isAttemptExpired(attempt)
         );
 
     const latestGradedAttempt =
@@ -90,7 +115,8 @@ export default function QuizStartScreen({
                 attempt.status ===
                 "submitted" ||
                 attempt.status ===
-                "graded"
+                "graded" ||
+                isAttemptExpired(attempt)
         );
 
 
@@ -364,6 +390,25 @@ export default function QuizStartScreen({
 
                 )}
 
+            {expiredAttempt &&
+                !activeAttempt &&
+                !awaitingGradingAttempt && (
+                    <div className="mt-8 rounded-[28px] border border-amber-300/15 bg-amber-300/[0.04] p-6">
+                        <p className="text-xs font-semibold tracking-[0.18em] text-amber-200">
+                            TIME EXPIRED
+                        </p>
+
+                        <h2 className="mt-3 text-xl font-semibold">
+                            Your attempt is being finalized
+                        </h2>
+
+                        <p className="mt-2 text-sm leading-6 text-white/35">
+                            The quiz time limit has passed. Refresh this
+                            page shortly to see the submitted attempt.
+                        </p>
+                    </div>
+                )}
+
             <div className="mt-8">
 
                 {activeAttempt ? (
@@ -378,6 +423,18 @@ export default function QuizStartScreen({
                         className="rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] px-6 py-3 text-sm font-semibold text-[#050914]"
                     >
                         Continue Quiz →
+                    </button>
+
+                ) : expiredAttempt ? (
+
+                    <button
+                        type="button"
+                        onClick={() =>
+                            router.refresh()
+                        }
+                        className="rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-6 py-3 text-sm font-semibold text-amber-200"
+                    >
+                        Refresh Attempt Status
                     </button>
 
                 ) : attemptsRemaining > 0 ? (

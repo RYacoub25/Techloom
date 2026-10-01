@@ -1,4 +1,3 @@
-import Link from "next/link";
 import StudentHomeworkCard from "@/components/student-homework-card";
 
 type Homework = {
@@ -87,6 +86,9 @@ export default function HomeworkSection({
 
                             maxScore:
                                 homework.max_score,
+
+                            dueAt:
+                                homework.due_at,
                         }}
 
                         submission={

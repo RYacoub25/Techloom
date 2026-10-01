@@ -525,6 +525,47 @@ export default function HomeworkManager({
     const [saveSuccess, setSaveSuccess] =
         useState("");
 
+    const [deletingHomeworkId, setDeletingHomeworkId] =
+        useState<string | null>(null);
+
+    const [deleteError, setDeleteError] =
+        useState("");
+
+    async function deleteHomework(homework: Homework) {
+        if (
+            !window.confirm(
+                `Delete "${homework.title}"? This permanently removes its questions, submissions, and answers.`
+            )
+        ) {
+            return;
+        }
+
+        setDeleteError("");
+        setDeletingHomeworkId(homework.id);
+
+        const { error } = await supabase.rpc(
+            "delete_homework",
+            {
+                p_homework_id: homework.id,
+            }
+        );
+
+        setDeletingHomeworkId(null);
+
+        if (error) {
+            console.error("Could not delete homework:", {
+                code: error.code,
+                message: error.message,
+                details: error.details,
+                hint: error.hint,
+            });
+            setDeleteError(error.message);
+            return;
+        }
+
+        router.refresh();
+    }
+
     function updateQuestion(
         questionId: string,
         updates: Partial<BuilderQuestion>
@@ -707,6 +748,43 @@ export default function HomeworkManager({
             return;
         }
 
+        if (dueAt) {
+            const dueDate =
+                new Date(dueAt);
+
+            if (
+                Number.isNaN(
+                    dueDate.getTime()
+                )
+            ) {
+                setSaveError(
+                    "Due date must be a valid date and time."
+                );
+                return;
+            }
+        }
+
+        for (
+            let index = 0;
+            index < questions.length;
+            index++
+        ) {
+            const question =
+                questions[index];
+
+            if (
+                !Number.isFinite(
+                    question.points
+                ) ||
+                question.points <= 0
+            ) {
+                setSaveError(
+                    `Question ${index + 1} must have a valid positive point value.`
+                );
+                return;
+            }
+        }
+
         if (
             publish &&
             questions.length === 0
@@ -764,7 +842,34 @@ export default function HomeworkManager({
                         return;
                     }
                 }
+
+                if (question.type === "file") {
+                    setSaveError(
+                        `Question ${index + 1} uses file upload, which is not available yet. Save this as a draft or choose another question type before publishing.`
+                    );
+                    return;
+                }
             }
+        }
+
+        const totalQuestionPoints =
+            questions.reduce(
+                (total, question) =>
+                    total + Number(question.points),
+                0
+            );
+
+        if (
+            questions.length > 0 &&
+            (!Number.isFinite(
+                totalQuestionPoints
+            ) ||
+                totalQuestionPoints <= 0)
+        ) {
+            setSaveError(
+                "Homework must have a valid positive total score."
+            );
+            return;
         }
 
         setSaving(true);
@@ -1958,16 +2063,41 @@ export default function HomeworkManager({
                                         </p>
                                     </div>
 
-                                    <Link
-                                        href={`/admin/lessons/${lessonId}/homework/${homework.id}/edit`}
-                                        className="rounded-xl border border-[#7A5CFF]/20 bg-[#7A5CFF]/5 px-5 py-2.5 text-sm font-medium text-[#A99AFF]"
-                                    >
-                                        Edit Homework →
-                                    </Link>
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        <Link
+                                            href={`/admin/lessons/${lessonId}/homework/${homework.id}/edit`}
+                                            className="rounded-xl border border-[#7A5CFF]/20 bg-[#7A5CFF]/5 px-5 py-2.5 text-sm font-medium text-[#A99AFF]"
+                                        >
+                                            Edit Homework →
+                                        </Link>
+
+                                        <button
+                                            type="button"
+                                            disabled={
+                                                deletingHomeworkId ===
+                                                homework.id
+                                            }
+                                            onClick={() =>
+                                                deleteHomework(homework)
+                                            }
+                                            className="rounded-xl border border-red-400/20 bg-red-400/5 px-5 py-2.5 text-sm font-medium text-red-300 disabled:opacity-50"
+                                        >
+                                            {deletingHomeworkId ===
+                                                homework.id
+                                                ? "Deleting..."
+                                                : "Delete"}
+                                        </button>
+                                    </div>
 
                                 </div>
                             </div>
                         ))}
+
+                        {deleteError && (
+                            <div className="rounded-xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm text-red-300">
+                                Could not delete homework: {deleteError}
+                            </div>
+                        )}
 
                         {initialHomeworks.length === 0 && (
                             <div className="rounded-3xl border border-dashed border-white/10 p-12 text-center">

@@ -65,6 +65,9 @@ export default function NotificationList({
     const [markingAll, setMarkingAll] =
         useState(false);
 
+    const [actionError, setActionError] =
+        useState<string | null>(null);
+
 
     const unreadCount =
         notifications.filter(
@@ -76,6 +79,7 @@ export default function NotificationList({
     async function openNotification(
         notification: Notification
     ) {
+        setActionError(null);
         setLoadingId(
             notification.id
         );
@@ -108,6 +112,14 @@ export default function NotificationList({
                                     : item
                         )
                 );
+            } else {
+                console.error(
+                    "Could not mark notification read:",
+                    error
+                );
+                setActionError(
+                    "This notification could not be marked as read. You can still open it."
+                );
             }
         }
 
@@ -123,6 +135,7 @@ export default function NotificationList({
 
 
     async function markAllRead() {
+        setActionError(null);
         setMarkingAll(
             true
         );
@@ -143,6 +156,9 @@ export default function NotificationList({
             console.error(
                 "Could not mark notifications read:",
                 error
+            );
+            setActionError(
+                "Notifications could not be marked as read. Please try again."
             );
 
             return;
@@ -173,6 +189,15 @@ export default function NotificationList({
 
     return (
         <section className="mt-10">
+
+            {actionError && (
+                <div
+                    role="alert"
+                    className="mb-5 rounded-2xl border border-red-400/20 bg-red-400/[0.06] px-5 py-4 text-sm text-red-300"
+                >
+                    {actionError}
+                </div>
+            )}
 
             {notifications.length >
                 0 && (

@@ -33,7 +33,8 @@ export default async function AdminAccessPage() {
         is_free,
         is_published
       `)
-            .order("lesson_number"),
+            .order("unit_number", { ascending: true, nullsFirst: false })
+            .order("lesson_number", { ascending: true }),
 
         supabase
             .from("purchases")
@@ -59,6 +60,16 @@ export default async function AdminAccessPage() {
         status
       `),
     ]);
+
+    const firstError =
+        studentsResult.error ??
+        lessonsResult.error ??
+        purchasesResult.error ??
+        ordersResult.error;
+
+    if (firstError) {
+        console.error("Could not load payment and access data:", firstError);
+    }
 
     const students =
         studentsResult.data ?? [];
@@ -151,11 +162,17 @@ export default async function AdminAccessPage() {
                 </p>
             </div>
 
-            <ManualAccessManager
-                students={students}
-                lessons={lessons}
-                manualAccess={manualAccess}
-            />
+            {firstError ? (
+                <div role="alert" className="mt-10 rounded-2xl border border-red-400/20 bg-red-400/10 p-5 text-sm text-red-200">
+                    Could not load payment and access records. Refresh the page and try again.
+                </div>
+            ) : (
+                <ManualAccessManager
+                    students={students}
+                    lessons={lessons}
+                    manualAccess={manualAccess}
+                />
+            )}
         </main>
     );
 }

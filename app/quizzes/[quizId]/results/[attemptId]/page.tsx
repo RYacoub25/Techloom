@@ -123,21 +123,37 @@ export default async function QuizResultPage({
     );
 
 
-    if (
-        error ||
-        !data
-    ) {
+    if (error) {
 
         console.error(
             "Could not load quiz result:",
             error
         );
 
+        throw new Error(
+            "Unable to load this quiz result right now."
+        );
+    }
 
+    if (!data) {
         redirect(
             `/quizzes/${quizId}`
         );
+    }
 
+    if (
+        !data.attempt ||
+        !data.quiz ||
+        !Array.isArray(data.questions)
+    ) {
+        console.error(
+            "Quiz result response was incomplete:",
+            data
+        );
+
+        throw new Error(
+            "The quiz result data was incomplete."
+        );
     }
 
 
@@ -156,6 +172,13 @@ export default async function QuizResultPage({
         quizId
     ) {
         redirect("/quizzes");
+    }
+
+    if (
+        !result.quiz.show_results_immediately &&
+        result.attempt.status !== "graded"
+    ) {
+        redirect(`/quizzes/${quizId}`);
     }
 
 
@@ -417,6 +440,7 @@ export default async function QuizResultPage({
 
 
                                                             const correct =
+                                                                quiz.show_correct_answers &&
                                                                 option.is_correct ===
                                                                 true;
 
@@ -425,8 +449,9 @@ export default async function QuizResultPage({
                                                                 <div
                                                                     key={option.id}
                                                                     className={`flex items-center gap-4 rounded-2xl border p-4 ${correct
-                                                                        ? "border-[#C6FF00]/30 bg-[#C6FF00]/[0.06]"
-                                                                        : selected
+                                                                            ? "border-[#C6FF00]/30 bg-[#C6FF00]/[0.06]"
+                                                                            : selected &&
+                                                                            quiz.show_correct_answers
                                                                             ? "border-red-400/30 bg-red-500/[0.08]"
                                                                             : "border-white/[0.07] bg-white/[0.015]"
                                                                         }`}
@@ -454,7 +479,12 @@ export default async function QuizResultPage({
 
                                                                     {selected && (
 
-                                                                        <span className={`text-[10px] font-semibold ${correct ? "text-[#A99AFF]" : "text-red-200"}`}>
+                                                                        <span className={`text-[10px] font-semibold ${correct
+                                                                            ? "text-[#A99AFF]"
+                                                                            : quiz.show_correct_answers
+                                                                                ? "text-red-200"
+                                                                                : "text-white/50"
+                                                                            }`}>
                                                                             YOUR ANSWER
                                                                         </span>
 

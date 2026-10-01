@@ -39,10 +39,36 @@ export default async function QuizGradingPage({
 
 
     if (
-        error ||
-        !data
+        error
     ) {
+        console.error(
+            "Could not load quiz attempt for grading:",
+            error
+        );
+
+        throw new Error(
+            "Unable to load this quiz attempt for grading right now."
+        );
+    }
+
+    if (!data) {
         notFound();
+    }
+
+    if (
+        !data.attempt ||
+        !data.quiz ||
+        !data.student ||
+        !Array.isArray(data.questions)
+    ) {
+        console.error(
+            "Quiz grading response was incomplete:",
+            data
+        );
+
+        throw new Error(
+            "The quiz grading data was incomplete."
+        );
     }
 
 

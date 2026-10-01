@@ -130,7 +130,9 @@ export async function updateSession(
     pathname.startsWith("/auth");
 
   const isPublicPasswordResetApi =
-    pathname === "/api/auth/dev-reset-password";
+    pathname.startsWith(
+      "/api/auth/akedly/"
+    );
 
 
   /*

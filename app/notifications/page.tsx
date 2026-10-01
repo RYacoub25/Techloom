@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import {
     redirect,
 } from "next/navigation";
@@ -29,7 +27,10 @@ export default async function NotificationsPage() {
     }
 
 
-    const { data: profile } =
+    const {
+        data: profile,
+        error: profileError,
+    } =
         await supabase
             .from("profiles")
             .select(`
@@ -42,6 +43,16 @@ export default async function NotificationsPage() {
             )
             .single();
 
+
+    if (profileError) {
+        console.error(
+            "Could not load notification profile:",
+            profileError
+        );
+        throw new Error(
+            "Unable to load your profile right now."
+        );
+    }
 
     if (!profile) {
         redirect(
@@ -71,6 +82,7 @@ export default async function NotificationsPage() {
 
     const {
         data: notifications,
+        error: notificationsError,
     } = await supabase
         .from("notifications")
         .select(`
@@ -95,6 +107,26 @@ export default async function NotificationsPage() {
         )
         .limit(50);
 
+    if (notificationsError) {
+        console.error(
+            "Could not load notifications:",
+            notificationsError
+        );
+        throw new Error(
+            "Unable to load your notifications right now."
+        );
+    }
+
+    if (!Array.isArray(notifications)) {
+        console.error(
+            "Notifications response was incomplete:",
+            notifications
+        );
+        throw new Error(
+            "The notifications response was incomplete."
+        );
+    }
+
 
     return (
         <main className="min-h-screen bg-[#050914] text-white">
@@ -115,7 +147,7 @@ export default async function NotificationsPage() {
                     </p>
 
                     <h1 className="mt-3 text-4xl font-semibold">
-                        What's new
+                        What&apos;s new
                     </h1>
 
                     <p className="mt-3 text-white/40">
@@ -127,7 +159,7 @@ export default async function NotificationsPage() {
 
                 <NotificationList
                     initialNotifications={
-                        notifications ?? []
+                        notifications
                     }
                 />
 

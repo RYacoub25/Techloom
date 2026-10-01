@@ -16,6 +16,7 @@ type StudentHomeworkCardProps = {
         title: string;
         description?: string | null;
         maxScore: number;
+        dueAt?: string | null;
     };
 
     submission?: {
@@ -153,6 +154,15 @@ export default function StudentHomeworkCard({
                 {homework.description && (
                     <p className="mt-5 line-clamp-2 text-sm leading-6 text-white/35">
                         {homework.description}
+                    </p>
+                )}
+
+                {homework.dueAt && (
+                    <p className="mt-4 text-xs text-white/30">
+                        Due{" "}
+                        {new Date(
+                            homework.dueAt
+                        ).toLocaleString("en-EG")}
                     </p>
                 )}
 

@@ -47,6 +47,9 @@ export default async function GradingPage() {
             "Failed to load homework submissions:",
             homeworkError
         );
+        throw new Error(
+            "Unable to load homework submissions for grading right now."
+        );
     }
 
 
@@ -87,6 +90,9 @@ export default async function GradingPage() {
         console.error(
             "Failed to load quiz submissions:",
             quizAttemptsError
+        );
+        throw new Error(
+            "Unable to load quiz submissions for grading right now."
         );
     }
 
@@ -129,6 +135,7 @@ export default async function GradingPage() {
 
         const {
             data,
+            error: studentsError,
         } = await supabase
             .from("profiles")
             .select(`
@@ -142,6 +149,15 @@ export default async function GradingPage() {
                 studentIds
             );
 
+        if (studentsError) {
+            console.error(
+                "Failed to load grading students:",
+                studentsError
+            );
+            throw new Error(
+                "Unable to load students for grading right now."
+            );
+        }
 
         students =
             data ?? [];
@@ -175,6 +191,7 @@ export default async function GradingPage() {
 
         const {
             data,
+            error: homeworksError,
         } = await supabase
             .from("homeworks")
             .select(`
@@ -188,6 +205,15 @@ export default async function GradingPage() {
                 homeworkIds
             );
 
+        if (homeworksError) {
+            console.error(
+                "Failed to load grading homework:",
+                homeworksError
+            );
+            throw new Error(
+                "Unable to load homework for grading right now."
+            );
+        }
 
         homeworks =
             data ?? [];
@@ -221,6 +247,7 @@ export default async function GradingPage() {
 
         const {
             data,
+            error: lessonsError,
         } = await supabase
             .from("lessons")
             .select(`
@@ -234,6 +261,15 @@ export default async function GradingPage() {
                 lessonIds
             );
 
+        if (lessonsError) {
+            console.error(
+                "Failed to load grading lessons:",
+                lessonsError
+            );
+            throw new Error(
+                "Unable to load lessons for grading right now."
+            );
+        }
 
         lessons =
             data ?? [];
@@ -268,6 +304,7 @@ export default async function GradingPage() {
 
         const {
             data,
+            error: quizzesError,
         } = await supabase
             .from("quizzes")
             .select(`
@@ -282,6 +319,15 @@ export default async function GradingPage() {
                 quizIds
             );
 
+        if (quizzesError) {
+            console.error(
+                "Failed to load grading quizzes:",
+                quizzesError
+            );
+            throw new Error(
+                "Unable to load quizzes for grading right now."
+            );
+        }
 
         quizzes =
             data ?? [];

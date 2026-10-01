@@ -187,6 +187,17 @@ export default function QuizPlayer({
             return null;
         }
 
+        if (
+            typeof submissionId !==
+            "string" ||
+            !submissionId
+        ) {
+            setError(
+                "Could not start your homework attempt. Please try again."
+            );
+            return null;
+        }
+
         const created: Submission = {
             id: submissionId,
             status: "in_progress",
@@ -211,9 +222,9 @@ export default function QuizPlayer({
             | boolean
             | null;
         }
-    ) {
+    ): Promise<boolean> {
         if (locked) {
-            return;
+            return true;
         }
 
         setError("");
@@ -226,7 +237,7 @@ export default function QuizPlayer({
 
         if (!submissionId) {
             setSavingQuestion(null);
-            return;
+            return false;
         }
 
 
@@ -262,7 +273,7 @@ export default function QuizPlayer({
 
         if (error) {
             setError(error.message);
-            return;
+            return false;
         }
 
 
@@ -276,6 +287,8 @@ export default function QuizPlayer({
                 return next;
             }
         );
+
+        return true;
     }
 
 
@@ -397,7 +410,38 @@ export default function QuizPlayer({
 
 
     async function submitHomework() {
+        if (submitting) {
+            return;
+        }
+
         setError("");
+
+        const unansweredRequired = questions.find((question) => {
+            if (!question.is_required) {
+                return false;
+            }
+
+            const answer = answers[question.id];
+            if (question.question_type === "mcq") {
+                return !answer?.optionId;
+            }
+            if (question.question_type === "true_false") {
+                return answer?.booleanAnswer === null || answer?.booleanAnswer === undefined;
+            }
+            if (question.question_type === "file") {
+                return true;
+            }
+            return !answer?.text?.trim();
+        });
+
+        if (unansweredRequired) {
+            setError(
+                unansweredRequired.question_type === "file"
+                    ? `Question ${unansweredRequired.question_number} requires a file upload, which is not available yet.`
+                    : `Answer required question ${unansweredRequired.question_number} before submitting.`
+            );
+            return;
+        }
 
 
         // Save any text answers that
@@ -437,7 +481,8 @@ export default function QuizPlayer({
                         question.id
                     ]?.text ?? "";
 
-                await saveAnswer(
+                const saved =
+                    await saveAnswer(
                     question.id,
                     {
                         answerText:
@@ -446,6 +491,11 @@ export default function QuizPlayer({
                                 : null,
                     }
                 );
+
+                if (!saved) {
+                    setSubmitting(false);
+                    return;
+                }
             }
         }
 
@@ -467,6 +517,18 @@ export default function QuizPlayer({
 
         if (error) {
             setError(error.message);
+            return;
+        }
+
+        if (
+            !data ||
+            (data.status !== "graded" &&
+                data.status !== "submitted") ||
+            typeof data.auto_score !== "number"
+        ) {
+            setError(
+                "The homework submission response was incomplete. Please try again."
+            );
             return;
         }
 
@@ -533,7 +595,7 @@ export default function QuizPlayer({
                     <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
 
                         <p className="text-xs text-white/30">
-                            Hakim's feedback
+                            Hakim&apos;s feedback
                         </p>
 
                         <p className="mt-2 whitespace-pre-wrap text-white/65">
@@ -866,7 +928,7 @@ export default function QuizPlayer({
                                             </p>
 
                                             <p className="mt-2 text-sm text-white/30">
-                                                File submission is the next feature we're connecting.
+                                                File submission is not available yet. An administrator must remove this question type before publishing this homework.
                                             </p>
 
                                         </div>
@@ -899,7 +961,7 @@ export default function QuizPlayer({
                         </p>
 
                         <p className="mt-1 text-xs text-white/30">
-                            You won't be able to change your answers after submitting.
+                            You won&apos;t be able to change your answers after submitting.
                         </p>
                     </div>
 

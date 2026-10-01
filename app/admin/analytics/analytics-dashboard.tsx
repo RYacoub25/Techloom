@@ -2,9 +2,17 @@
 
 import {
     type ComponentProps,
+    useCallback,
+    useEffect,
     useMemo,
+    useRef,
     useState,
 } from "react";
+
+import {
+    useSearchParams,
+    useRouter,
+} from "next/navigation";
 
 import {
     createClient,
@@ -24,6 +32,12 @@ type Tab =
     | "lessons"
     | "payments";
 
+type PaymentFilters = {
+    lesson: string;
+    status: string;
+    method: string;
+};
+
 
 type LessonOption = {
     id: string;
@@ -34,12 +48,73 @@ type LessonOption = {
     unit_title: string | null;
 };
 
+function isTab(
+    value: string | null
+): value is Tab {
+    return (
+        value === "overview" ||
+        value === "lessons" ||
+        value === "payments"
+    );
+}
+
+function isRecord(
+    value: unknown
+): value is Record<string, unknown> {
+    return Boolean(
+        value &&
+        typeof value === "object" &&
+        !Array.isArray(value)
+    );
+}
+
+function isLessonAnalyticsData(
+    value: unknown
+): value is ComponentProps<typeof LessonAnalytics>["data"] {
+    if (!isRecord(value)) {
+        return false;
+    }
+
+    const lesson =
+        value.lesson;
+
+    const stats =
+        value.stats;
+
+    return (
+        isRecord(lesson) &&
+        typeof lesson.id === "string" &&
+        typeof lesson.title === "string" &&
+        isRecord(stats) &&
+        Array.isArray(value.students)
+    );
+}
+
+function isPaymentAnalyticsData(
+    value: unknown
+): value is ComponentProps<typeof PaymentAnalytics>["data"] {
+    if (!isRecord(value)) {
+        return false;
+    }
+
+    const summary =
+        value.summary;
+
+    return (
+        isRecord(summary) &&
+        Array.isArray(value.transactions) &&
+        Array.isArray(value.lessons)
+    );
+}
+
 export default function AnalyticsDashboard({
     initialOverview,
     lessons,
+    initialError,
 }: {
     initialOverview: ComponentProps<typeof OverviewAnalytics>["data"];
     lessons: LessonOption[];
+    initialError: string | null;
 }) {
 
     const supabase =
@@ -48,12 +123,30 @@ export default function AnalyticsDashboard({
             []
         );
 
+    const router =
+        useRouter();
+
+    const searchParams =
+        useSearchParams();
+
+    const lessonRequestId =
+        useRef(0);
+
 
     const [
         activeTab,
         setActiveTab,
     ] = useState<Tab>(
-        "overview"
+        () => {
+            const tab =
+                searchParams.get(
+                    "tab"
+                );
+
+            return isTab(tab)
+                ? tab
+                : "overview";
+        }
     );
 
 
@@ -61,8 +154,22 @@ export default function AnalyticsDashboard({
         selectedLessonId,
         setSelectedLessonId,
     ] = useState(
-        lessons[0]?.id ??
-        ""
+        () => {
+            const requestedLesson =
+                searchParams.get(
+                    "lesson"
+                );
+
+            return requestedLesson &&
+                lessons.some(
+                    (lesson) =>
+                        lesson.id ===
+                        requestedLesson
+                )
+                ? requestedLesson
+                : lessons[0]?.id ??
+                    "";
+        }
     );
 
 
@@ -108,75 +215,240 @@ export default function AnalyticsDashboard({
         string | null
     >(null);
 
-    async function loadLessonAnalytics(
-        lessonId: string
-    ) {
+    const paymentFilters: PaymentFilters = {
+    lesson:
+        searchParams.get(
+            "paymentLesson"
+        ) ??
+        "all",
+    status:
+        searchParams.get(
+            "paymentStatus"
+        ) ??
+        "all",
+    method:
+        searchParams.get(
+            "paymentMethod"
+        ) ??
+        "all",
+    };
 
-        setSelectedLessonId(
-            lessonId
+    const updateAnalyticsUrl =
+    useCallback(
+        (
+            tab: Tab,
+            lessonId = selectedLessonId
+        ) => {
+            const params =
+                new URLSearchParams(
+                    searchParams.toString()
+                );
+
+            params.set(
+                "tab",
+                tab
+            );
+
+            if (
+                tab === "lessons" &&
+                lessonId
+            ) {
+                params.set(
+                    "lesson",
+                    lessonId
+                );
+            } else {
+                params.delete(
+                    "lesson"
+                );
+            }
+
+            if (
+                tab !== "payments"
+            ) {
+                params.delete(
+                    "paymentLesson"
+                );
+                params.delete(
+                    "paymentStatus"
+                );
+                params.delete(
+                    "paymentMethod"
+                );
+            }
+
+            router.replace(
+                `/admin/analytics?${params.toString()}`,
+                {
+                    scroll: false,
+                }
+            );
+        },
+        [
+            router,
+            searchParams,
+            selectedLessonId,
+        ]
+    );
+
+    const updatePaymentUrl =
+        useCallback(
+            (
+                filters: PaymentFilters
+            ) => {
+                const params =
+                    new URLSearchParams(
+                        searchParams.toString()
+                    );
+
+                params.set(
+                    "tab",
+                    "payments"
+                );
+                params.delete(
+                    "lesson"
+                );
+
+                for (
+                    const [
+                        key,
+                        value,
+                    ] of [
+                        ["paymentLesson", filters.lesson],
+                        ["paymentStatus", filters.status],
+                        ["paymentMethod", filters.method],
+                    ]
+                ) {
+                    if (
+                        value &&
+                        value !== "all"
+                    ) {
+                        params.set(
+                            key,
+                            value
+                        );
+                    } else {
+                        params.delete(
+                            key
+                        );
+                    }
+                }
+
+                router.replace(
+                    `/admin/analytics?${params.toString()}`,
+                    {
+                        scroll: false,
+                    }
+                );
+            },
+            [
+                router,
+                searchParams,
+            ]
         );
 
-        setLessonError(
-            null
-        );
+    const loadLessonAnalytics =
+    useCallback(
+        async (
+            lessonId: string
+        ) => {
+            const requestId =
+                lessonRequestId.current +
+                1;
 
+            lessonRequestId.current =
+                requestId;
 
-        if (!lessonId) {
-            setLessonData(
+            setSelectedLessonId(
+                lessonId
+            );
+
+            updateAnalyticsUrl(
+                "lessons",
+                lessonId
+            );
+
+            setLessonError(
                 null
             );
 
-            return;
-        }
+            if (!lessonId) {
+                setLessonData(
+                    null
+                );
 
-
-        setLessonLoading(
-            true
-        );
-
-
-        const {
-            data,
-            error,
-        } = await supabase.rpc(
-            "get_admin_lesson_analytics",
-            {
-                p_lesson_id:
-                    lessonId,
+                return;
             }
-        );
 
-
-        if (error) {
-
-            console.error(
-                "Lesson analytics error:",
-                error
+            setLessonLoading(
+                true
             );
 
+            const {
+                data,
+                error,
+            } = await supabase.rpc(
+                "get_admin_lesson_analytics",
+                {
+                    p_lesson_id:
+                        lessonId,
+                }
+            );
 
-            setLessonError(
-                error.message
+            if (error) {
+                if (
+                    requestId !==
+                    lessonRequestId.current
+                ) {
+                    return;
+                }
+
+                console.error(
+                    "Lesson analytics error:",
+                    error
+                );
+
+                setLessonError(
+                    error.message
+                );
+
+                setLessonLoading(
+                    false
+                );
+
+                return;
+            }
+
+            if (
+                requestId !==
+                lessonRequestId.current
+            ) {
+                return;
+            }
+
+            if (!isLessonAnalyticsData(data)) {
+                setLessonError(
+                    "Lesson analytics returned an unexpected response."
+                );
+                setLessonLoading(
+                    false
+                );
+                return;
+            }
+
+            setLessonData(
+                data
             );
 
             setLessonLoading(
                 false
             );
-
-            return;
-
-        }
-
-
-        setLessonData(
-            data
-        );
-
-        setLessonLoading(
-            false
-        );
-
-    }
+        },
+        [
+            supabase,
+            updateAnalyticsUrl,
+        ]
+    );
 
     async function loadPaymentAnalytics() {
 
@@ -226,6 +498,16 @@ export default function AnalyticsDashboard({
         }
 
 
+        if (!isPaymentAnalyticsData(data)) {
+            setPaymentError(
+                "Payment analytics returned an unexpected response."
+            );
+            setPaymentLoading(
+                false
+            );
+            return;
+        }
+
         setPaymentData(
             data
         );
@@ -242,19 +524,30 @@ export default function AnalyticsDashboard({
             "lessons"
         );
 
+        updateAnalyticsUrl(
+            "lessons"
+        );
 
+    }
+
+    useEffect(() => {
         if (
+            activeTab === "lessons" &&
+            selectedLessonId &&
             !lessonData &&
-            selectedLessonId
+            !lessonLoading
         ) {
-
             void loadLessonAnalytics(
                 selectedLessonId
             );
-
         }
-
-    }
+    }, [
+        activeTab,
+        selectedLessonId,
+        lessonData,
+        lessonLoading,
+        loadLessonAnalytics,
+    ]);
 
 
     return (
@@ -285,17 +578,24 @@ export default function AnalyticsDashboard({
 
             {/* TABS */}
 
-            <div className="mt-8 flex flex-wrap gap-2 rounded-2xl border border-white/[0.07] bg-[#0b1020] p-2">
+            <div
+                role="tablist"
+                aria-label="Analytics views"
+                className="mt-8 flex flex-wrap gap-2 rounded-2xl border border-white/[0.07] bg-[#0b1020] p-2"
+            >
 
                 <TabButton
+                    id="analytics-tab-overview"
+                    controls="analytics-panel-overview"
                     active={
                         activeTab ===
                         "overview"
                     }
                     onClick={() =>
-                        setActiveTab(
-                            "overview"
-                        )
+                        (() => {
+                            setActiveTab("overview");
+                            updateAnalyticsUrl("overview");
+                        })()
                     }
                 >
                     Overview
@@ -303,6 +603,8 @@ export default function AnalyticsDashboard({
 
 
                 <TabButton
+                    id="analytics-tab-lessons"
+                    controls="analytics-panel-lessons"
                     active={
                         activeTab ===
                         "lessons"
@@ -314,6 +616,8 @@ export default function AnalyticsDashboard({
                     Lessons
                 </TabButton>
                 <TabButton
+                    id="analytics-tab-payments"
+                    controls="analytics-panel-payments"
                     active={
                         activeTab ===
                         "payments"
@@ -321,6 +625,10 @@ export default function AnalyticsDashboard({
                     onClick={() => {
 
                         setActiveTab(
+                            "payments"
+                        );
+
+                        updateAnalyticsUrl(
                             "payments"
                         );
 
@@ -337,14 +645,34 @@ export default function AnalyticsDashboard({
 
             <div className="mt-8">
 
+                {initialError && (
+                    <div
+                        role="alert"
+                        className="mb-6 rounded-[24px] border border-red-400/20 bg-red-400/[0.05] p-5 text-sm text-red-300"
+                    >
+                        Analytics data could not be loaded completely:{" "}
+                        {initialError}
+                    </div>
+                )}
+
                 {activeTab ===
                     "overview" && (
 
-                        <OverviewAnalytics
-                            data={
-                                initialOverview
-                            }
-                        />
+                        <div
+                            id="analytics-panel-overview"
+                            role="tabpanel"
+                            aria-labelledby="analytics-tab-overview"
+                            tabIndex={0}
+                        >
+                            <OverviewAnalytics
+                                data={
+                                    initialOverview
+                                }
+                                onRetry={() =>
+                                    router.refresh()
+                                }
+                            />
+                        </div>
 
                     )}
 
@@ -352,26 +680,38 @@ export default function AnalyticsDashboard({
                 {activeTab ===
                     "lessons" && (
 
-                        <LessonAnalytics
-                            lessons={
-                                lessons
-                            }
-                            selectedLessonId={
-                                selectedLessonId
-                            }
-                            data={
-                                lessonData
-                            }
-                            loading={
-                                lessonLoading
-                            }
-                            error={
-                                lessonError
-                            }
-                            onLessonChange={
-                                loadLessonAnalytics
-                            }
-                        />
+                        <div
+                            id="analytics-panel-lessons"
+                            role="tabpanel"
+                            aria-labelledby="analytics-tab-lessons"
+                            tabIndex={0}
+                        >
+                            <LessonAnalytics
+                                lessons={
+                                    lessons
+                                }
+                                selectedLessonId={
+                                    selectedLessonId
+                                }
+                                data={
+                                    lessonData
+                                }
+                                loading={
+                                    lessonLoading
+                                }
+                                error={
+                                    lessonError
+                                }
+                                onRetry={() =>
+                                    void loadLessonAnalytics(
+                                        selectedLessonId
+                                    )
+                                }
+                                onLessonChange={
+                                    loadLessonAnalytics
+                                }
+                            />
+                        </div>
 
                     )}
 
@@ -379,17 +719,33 @@ export default function AnalyticsDashboard({
                 {activeTab ===
                     "payments" && (
 
-                        <PaymentAnalytics
-                            data={
-                                paymentData
-                            }
-                            loading={
-                                paymentLoading
-                            }
-                            error={
-                                paymentError
-                            }
-                        />
+                        <div
+                            id="analytics-panel-payments"
+                            role="tabpanel"
+                            aria-labelledby="analytics-tab-payments"
+                            tabIndex={0}
+                        >
+                            <PaymentAnalytics
+                                data={
+                                    paymentData
+                                }
+                                loading={
+                                    paymentLoading
+                                }
+                                error={
+                                    paymentError
+                                }
+                                onRetry={() =>
+                                    void loadPaymentAnalytics()
+                                }
+                                initialFilters={
+                                    paymentFilters
+                                }
+                                onFiltersChange={
+                                    updatePaymentUrl
+                                }
+                            />
+                        </div>
 
                     )}
 
@@ -402,10 +758,14 @@ export default function AnalyticsDashboard({
 
 function TabButton({
     active,
+    id,
+    controls,
     onClick,
     children,
 }: {
     active: boolean;
+    id: string;
+    controls: string;
     onClick: () => void;
     children: React.ReactNode;
 }) {
@@ -413,6 +773,10 @@ function TabButton({
     return (
         <button
             type="button"
+            id={id}
+            role="tab"
+            aria-controls={controls}
+            aria-selected={active}
             onClick={
                 onClick
             }

@@ -10,6 +10,7 @@
     "node": "22.x"
   },
   "dependencies": {
+    "@akedly/shield": "^1.1.0",
     "@mux/mux-node": "^15.2.0",
     "@mux/mux-player-react": "^3.13.4",
     "@mux/mux-uploader-react": "^1.5.0",

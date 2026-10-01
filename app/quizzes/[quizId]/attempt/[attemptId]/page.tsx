@@ -1,4 +1,7 @@
-import { redirect } from "next/navigation";
+import {
+    notFound,
+    redirect,
+} from "next/navigation";
 
 import StudentHeader from "@/components/student-header";
 
@@ -54,21 +57,42 @@ export default async function QuizAttemptPage({
     );
 
 
-    if (
-        error ||
-        !data
-    ) {
-        redirect(
-            `/quizzes/${quizId}`
+    if (error) {
+        console.error(
+            "Could not load quiz attempt:",
+            error
+        );
+
+        throw new Error(
+            "Unable to load this quiz attempt right now."
         );
     }
 
+    if (!data) {
+        notFound();
+    }
+
+    if (
+        !data.attempt ||
+        !Array.isArray(data.questions)
+    ) {
+        console.error(
+            "Quiz attempt response was incomplete:",
+            data
+        );
+
+        throw new Error(
+            "The quiz attempt data was incomplete."
+        );
+    }
 
     if (
         data.attempt.quiz_id !==
         quizId
     ) {
-        redirect("/quizzes");
+        redirect(
+            "/quizzes"
+        );
     }
 
 

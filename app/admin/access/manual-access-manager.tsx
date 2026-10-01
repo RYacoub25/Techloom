@@ -157,12 +157,14 @@ export default function ManualAccessManager({
         }
 
         if (
-            paymentMethod !==
-            "complimentary" &&
-            amount < 0
+            !Number.isFinite(amount) ||
+            amount < 0 ||
+            (paymentMethod !== "complimentary" && amount <= 0)
         ) {
             setError(
-                "Enter a valid amount."
+                paymentMethod === "complimentary"
+                    ? "Enter a valid amount."
+                    : "Enter an amount greater than zero."
             );
             return;
         }
@@ -191,7 +193,17 @@ export default function ManualAccessManager({
         setLoading(false);
 
         if (grantError) {
-            setError(grantError.message);
+            console.error("Could not grant lesson access:", {
+                code: grantError.code,
+                message: grantError.message,
+                details: grantError.details,
+                hint: grantError.hint,
+            });
+            setError(
+                grantError.code === "23505"
+                    ? "This student already has access to that lesson."
+                    : grantError.message || "Could not grant lesson access."
+            );
             return;
         }
 
@@ -245,8 +257,14 @@ export default function ManualAccessManager({
         setLoading(false);
 
         if (revokeError) {
+            console.error("Could not revoke lesson access:", {
+                code: revokeError.code,
+                message: revokeError.message,
+                details: revokeError.details,
+                hint: revokeError.hint,
+            });
             setError(
-                revokeError.message
+                revokeError.message || "Could not revoke lesson access."
             );
             return;
         }
@@ -726,8 +744,9 @@ export default function ManualAccessManager({
 
                                 <p className="mt-2 text-sm text-white/35">
                                     Confirm a payment to unlock
-                                    a student's first lesson.
+                                    a student&apos;s first lesson.
                                 </p>
+
 
                             </div>
                         )}

@@ -171,6 +171,11 @@ export default function QuizPlayer({
         string | null
     >(null);
 
+    const [
+        timedOut,
+        setTimedOut,
+    ] = useState(false);
+
 
     const timers =
         useRef<
@@ -181,6 +186,9 @@ export default function QuizPlayer({
                 >
             >
         >({});
+
+    const expirySubmissionStarted =
+        useRef(false);
 
 
     // =============================================
@@ -222,8 +230,13 @@ export default function QuizPlayer({
 
 
             if (
-                remaining === 0
+                remaining === 0 &&
+                !expirySubmissionStarted.current
             ) {
+                expirySubmissionStarted.current =
+                    true;
+                setTimedOut(true);
+
                 void submitQuiz(
                     true
                 );
@@ -267,7 +280,7 @@ export default function QuizPlayer({
             | boolean
             | null;
         }
-    ) {
+    ): Promise<boolean> {
 
         const current =
             answers[
@@ -311,8 +324,10 @@ export default function QuizPlayer({
                 "Quiz autosave failed:",
                 saveError
             );
+            return false;
         }
 
+        return true;
     }
 
 
@@ -541,7 +556,8 @@ export default function QuizPlayer({
                 "code"
             ) {
 
-                await saveAnswer(
+                const saved =
+                    await saveAnswer(
                     question,
                     {
                         answerText:
@@ -551,6 +567,21 @@ export default function QuizPlayer({
                     }
                 );
 
+                if (!saved) {
+                    if (automatic) {
+                        console.warn(
+                            "Quiz timeout submission is continuing with the last saved answer:",
+                            question.id
+                        );
+                        continue;
+                    }
+
+                    setError(
+                        "One or more answers could not be saved. Please try again."
+                    );
+                    setSubmitting(false);
+                    return;
+                }
             }
 
         }
@@ -574,11 +605,24 @@ export default function QuizPlayer({
         if (submitError) {
 
             setError(
-                submitError.message
+                automatic
+                    ? `Time expired, but the quiz could not be submitted: ${submitError.message}`
+                    : submitError.message
             );
 
             setSubmitting(false);
 
+            return;
+        }
+
+        if (
+            !result ||
+            typeof result !== "object"
+        ) {
+            setError(
+                "The quiz submission response was incomplete. Please try again."
+            );
+            setSubmitting(false);
             return;
         }
 
@@ -671,6 +715,12 @@ export default function QuizPlayer({
                     )}
 
             </div>
+
+            {timedOut && (
+                <div className="mt-5 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] px-5 py-4 text-sm text-amber-200">
+                    Time expired. Submitting the answers that were saved.
+                </div>
+            )}
 
 
             {/* QUESTIONS */}
