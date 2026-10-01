@@ -12,6 +12,8 @@ type QuizRow = {
     id: string;
     title: string;
     description: string | null;
+    course_id: string | null;
+    lesson_id: string | null;
     unit_number: number | null;
     time_limit_minutes: number | null;
     max_attempts: number;
@@ -106,6 +108,8 @@ export default async function QuizzesPage() {
       id,
       title,
       description,
+      course_id,
+      lesson_id,
       unit_number,
       time_limit_minutes,
       max_attempts,
@@ -154,6 +158,72 @@ export default async function QuizzesPage() {
 
     const quizzes =
         quizRows as QuizRow[];
+
+    const { data: courses, error: coursesError } = await supabase
+        .from("courses")
+        .select("id, title, slug, display_order")
+        .eq("is_published", true)
+        .order("display_order", { ascending: true })
+        .order("created_at", { ascending: true });
+
+    if (coursesError) {
+        console.error("Could not load quiz courses:", coursesError);
+        throw new Error("Unable to load quiz courses right now.");
+    }
+
+    const courseById = new Map(
+        (courses ?? []).map((course) => [course.id, course])
+    );
+
+    const quizLessonIds = quizzes
+        .map((quiz) => quiz.lesson_id)
+        .filter((lessonId): lessonId is string => Boolean(lessonId));
+    const { data: quizLessons, error: quizLessonsError } = await supabase
+        .from("lessons")
+        .select(`
+            id,
+            title,
+            course:courses (
+                title,
+                slug,
+                display_order
+            )
+        `)
+        .in(
+            "id",
+            quizLessonIds.length > 0
+                ? quizLessonIds
+                : ["00000000-0000-0000-0000-000000000000"]
+        );
+
+    if (quizLessonsError) {
+        console.error("Could not load quiz course context:", quizLessonsError);
+        throw new Error("Unable to load quiz course context right now.");
+    }
+
+    const quizCourseById = new Map(
+        (quizLessons ?? []).map((lesson) => [
+            lesson.id,
+            lesson.course[0] ?? null,
+        ])
+    );
+
+    const quizGroups = Array.from(
+        quizzes.reduce((groups, quiz) => {
+            const course =
+                courseById.get(quiz.course_id ?? "") ??
+                quizCourseById.get(quiz.lesson_id ?? "");
+
+            if (!course) {
+                return groups;
+            }
+
+            const group = groups.get(course.slug) ?? { course, quizzes: [] as QuizRow[] };
+            group.quizzes.push(quiz);
+            groups.set(course.slug, group);
+            return groups;
+        }, new Map<string, { course: { title: string; slug: string; display_order: number }; quizzes: QuizRow[] }>())
+    ).sort((a, b) => a[1].course.display_order - b[1].course.display_order);
 
 
     // =====================================================
@@ -261,8 +331,26 @@ export default async function QuizzesPage() {
 
                 <section className="relative mt-10 space-y-4">
 
-                    {quizzes.map(
-                        (quiz) => {
+                    {quizGroups.map(([courseSlug, group]) => (
+                        <div key={courseSlug} className="space-y-4">
+                            <div className="flex items-end justify-between gap-4 pt-3">
+                                <div>
+                                    <p className="text-xs font-semibold tracking-[0.2em] text-[#00E5FF]">
+                                        COURSE QUIZZES
+                                    </p>
+                                    <h2 className="mt-2 text-2xl font-semibold">
+                                        {group.course.title}
+                                    </h2>
+                                </div>
+                                <Link
+                                    href={`/courses/${group.course.slug}`}
+                                    className="text-sm text-white/40 hover:text-[#00E5FF]"
+                                >
+                                    View course →
+                                </Link>
+                            </div>
+
+                            {group.quizzes.map((quiz) => {
 
                             const quizAttempts =
                                 attempts.filter(
@@ -540,8 +628,9 @@ export default async function QuizzesPage() {
                                 </article>
                             );
 
-                        }
-                    )}
+                            })}
+                        </div>
+                    ))}
 
 
                     {/* =================================================
@@ -568,7 +657,7 @@ export default async function QuizzesPage() {
 
 
                             <Link
-                                href="/programming"
+                                href="/dashboard"
                                 className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] px-5 text-sm font-medium text-white/55 transition hover:bg-white/[0.06]"
                             >
                                 Back to Programming

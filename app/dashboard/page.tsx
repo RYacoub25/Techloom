@@ -39,6 +39,18 @@ type QuizRow = {
     title: string;
 };
 
+type DashboardCourse = {
+    id: string;
+    title: string;
+    slug: string;
+    description: string | null;
+    lessons: {
+        id: string;
+        is_free: boolean;
+        is_published: boolean;
+    }[];
+};
+
 
 export default async function DashboardPage() {
     const supabase =
@@ -96,6 +108,108 @@ export default async function DashboardPage() {
     if (!profile.onboarding_completed) {
         redirect("/auth/onboarding");
     }
+
+    // =====================================================
+    // COURSES
+    // =====================================================
+
+    const {
+        data: courseRows,
+        error: coursesError,
+    } = await supabase
+        .from("courses")
+        .select(`
+      id,
+      title,
+      slug,
+      description,
+      lessons (
+        id,
+        is_published,
+        is_free
+      )
+    `)
+        .eq("is_published", true)
+        .order("display_order", { ascending: true })
+        .order("created_at", { ascending: true });
+
+    if (coursesError) {
+        console.error(
+            "Could not load dashboard courses:",
+            coursesError
+        );
+        throw new Error(
+            "Unable to load your courses right now."
+        );
+    }
+
+    const dashboardCourses =
+        (courseRows ?? []) as DashboardCourse[];
+
+    const dashboardLessonIds =
+        dashboardCourses.flatMap((course) =>
+            course.lessons
+                .filter((lesson) => lesson.is_published)
+                .map((lesson) => lesson.id)
+        );
+
+    const {
+        data: courseProgressRows,
+        error: courseProgressError,
+    } = await supabase
+        .from("lesson_progress")
+        .select("lesson_id, completed_at")
+        .eq("student_id", user.id)
+        .in(
+            "lesson_id",
+            dashboardLessonIds.length > 0
+                ? dashboardLessonIds
+                : ["00000000-0000-0000-0000-000000000000"]
+        );
+
+    if (courseProgressError) {
+        console.error(
+            "Could not load dashboard course progress:",
+            courseProgressError
+        );
+        throw new Error(
+            "Unable to load your course progress right now."
+        );
+    }
+
+    const {
+        data: dashboardPurchaseRows,
+        error: dashboardPurchaseError,
+    } = await supabase
+        .from("purchases")
+        .select("lesson_id")
+        .eq("student_id", user.id)
+        .in(
+            "lesson_id",
+            dashboardLessonIds.length > 0
+                ? dashboardLessonIds
+                : ["00000000-0000-0000-0000-000000000000"]
+        );
+
+    if (dashboardPurchaseError) {
+        console.error(
+            "Could not load dashboard course access:",
+            dashboardPurchaseError
+        );
+        throw new Error(
+            "Unable to load your course access right now."
+        );
+    }
+
+    const purchasedDashboardLessonIds = new Set(
+        (dashboardPurchaseRows ?? []).map((row) => row.lesson_id)
+    );
+
+    const completedDashboardLessonIds = new Set(
+        (courseProgressRows ?? [])
+            .filter((row) => row.completed_at)
+            .map((row) => row.lesson_id)
+    );
 
 
     // =====================================================
@@ -679,11 +793,11 @@ export default async function DashboardPage() {
                                     </h2>
 
                                     <p className="mt-3 text-sm leading-6 text-white/40">
-                                        Choose a lesson from the Programming course and start learning.
+                                        Choose a lesson from one of your courses and start learning.
                                     </p>
 
                                     <Link
-                                        href="/programming"
+                                        href="/courses"
                                         className="mt-7 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] px-5 py-3 text-sm font-semibold text-[#050914]"
                                     >
                                         Browse Lessons
@@ -703,7 +817,7 @@ export default async function DashboardPage() {
                     <section className="rounded-[30px] border border-white/10 bg-[#0b1020] p-6 sm:p-8">
 
                         <p className="text-xs font-semibold tracking-[0.18em] text-[#7A5CFF]">
-                            YOUR PROGRESS
+                            ALL COURSES
                         </p>
 
 
@@ -714,7 +828,7 @@ export default async function DashboardPage() {
                             </span>
 
                             <span className="mb-1 text-sm text-white/30">
-                                complete
+                                complete overall
                             </span>
 
                         </div>
@@ -765,6 +879,89 @@ export default async function DashboardPage() {
                     </section>
 
                 </div>
+
+
+                {/* =================================================
+            MY COURSES
+        ================================================= */}
+
+                <section className="relative mt-5 rounded-[30px] border border-white/10 bg-[#0b1020] p-6 sm:p-8">
+                    <div className="flex flex-wrap items-end justify-between gap-4">
+                        <div>
+                            <p className="text-xs font-semibold tracking-[0.18em] text-[#C6FF00]">
+                                MY COURSES
+                            </p>
+                            <h2 className="mt-2 text-2xl font-semibold">
+                                Keep building your skills
+                            </h2>
+                        </div>
+                        <Link
+                            href="/courses"
+                            className="text-sm font-medium text-[#00E5FF]"
+                        >
+                            Browse all courses →
+                        </Link>
+                    </div>
+
+                    <div className="mt-6 grid gap-4 md:grid-cols-2">
+                        {dashboardCourses.map((course) => {
+                            const lessons = course.lessons.filter(
+                                (lesson) => lesson.is_published
+                            );
+                            const completed = lessons.filter((lesson) =>
+                                completedDashboardLessonIds.has(lesson.id)
+                            ).length;
+                            const accessible = lessons.filter(
+                                (lesson) =>
+                                    lesson.is_free ||
+                                    purchasedDashboardLessonIds.has(lesson.id)
+                            ).length;
+                            const percent =
+                                lessons.length > 0
+                                    ? Math.round((completed / lessons.length) * 100)
+                                    : 0;
+
+                            return (
+                                <Link
+                                    key={course.id}
+                                    href={`/courses/${course.slug}`}
+                                    className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 transition hover:border-[#00E5FF]/30 hover:bg-white/[0.04]"
+                                >
+                                    <div className="flex items-start justify-between gap-4">
+                                        <div className="min-w-0">
+                                            <h3 className="truncate font-semibold">
+                                                {course.title}
+                                            </h3>
+                                            <p className="mt-1 text-xs text-white/35">
+                                                {completed} of {lessons.length} lessons completed
+                                            </p>
+                                        </div>
+                                        <span className="shrink-0 text-sm font-semibold text-[#00E5FF]">
+                                            {percent}%
+                                        </span>
+                                    </div>
+                                    <p className="mt-3 text-xs text-white/40">
+                                        {accessible > 0
+                                            ? `${accessible} lesson${accessible === 1 ? "" : "s"} available`
+                                            : "No lessons unlocked yet"}
+                                    </p>
+                                    <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10">
+                                        <div
+                                            className="h-full rounded-full bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF]"
+                                            style={{ width: `${percent}%` }}
+                                        />
+                                    </div>
+                                </Link>
+                            );
+                        })}
+                    </div>
+
+                    {dashboardCourses.length === 0 && (
+                        <p className="mt-6 rounded-2xl border border-dashed border-white/10 p-6 text-sm text-white/35">
+                            No published courses are available yet.
+                        </p>
+                    )}
+                </section>
 
 
                 {/* =================================================

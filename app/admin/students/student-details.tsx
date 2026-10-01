@@ -34,6 +34,62 @@ export default async function StudentDetails({
     const activityAvailable = !activityError && activity !== null && activity.student?.id === student.id
         && activity.summary && Array.isArray(activity.lessons)
         && Array.isArray(activity.homeworks) && Array.isArray(activity.quizzes);
+    if (activityAvailable && activity) {
+        const lessonIds = [
+            ...activity.lessons.map((lesson) => lesson.id),
+            ...activity.homeworks.map((item) => item.lesson_id),
+            ...activity.quizzes
+                .map((item) => item.lesson_id)
+                .filter((lessonId): lessonId is string => Boolean(lessonId)),
+        ];
+        const uniqueLessonIds = [...new Set(lessonIds)];
+        const { data: lessonContext, error: lessonContextError } = await supabase
+            .from("lessons")
+            .select(`
+                id,
+                course:courses (
+                    title,
+                    slug
+                )
+            `)
+            .in(
+                "id",
+                uniqueLessonIds.length > 0
+                    ? uniqueLessonIds
+                    : ["00000000-0000-0000-0000-000000000000"]
+            );
+
+        if (lessonContextError) {
+            return <SelectionError text="Could not load course activity context. Refresh and try again." clearHref={clearHref} />;
+        }
+
+        const courseByLessonId = new Map(
+            (lessonContext ?? []).map((lesson) => [
+                lesson.id,
+                lesson.course[0] ?? null,
+            ])
+        );
+        const addCourse = (lessonId: string | null) => {
+            const course = lessonId ? courseByLessonId.get(lessonId) : null;
+            return {
+                course_title: course?.title ?? null,
+                course_slug: course?.slug ?? null,
+            };
+        };
+
+        activity.lessons = activity.lessons.map((lesson) => ({
+            ...lesson,
+            ...addCourse(lesson.id),
+        }));
+        activity.homeworks = activity.homeworks.map((item) => ({
+            ...item,
+            ...addCourse(item.lesson_id),
+        }));
+        activity.quizzes = activity.quizzes.map((item) => ({
+            ...item,
+            ...addCourse(item.lesson_id),
+        }));
+    }
     const accountDetails = [
         ["Mobile", student.phone ? formatEgyptPhone(student.phone) : "Not provided"],
         ["Contact email", contactEmail(student.contact_email) || "Not provided"],

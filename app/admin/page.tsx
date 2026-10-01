@@ -148,6 +148,19 @@ export default async function AdminPage() {
 
                 <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     <Link
+                        href="/admin/courses"
+                        className="group rounded-3xl border border-white/10 bg-[#0b1020] p-7 transition hover:border-[#00E5FF]/30"
+                    >
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#00E5FF]/10 text-xl text-[#00E5FF]">
+                            +
+                        </div>
+                        <h3 className="mt-6 text-xl font-semibold">Manage courses</h3>
+                        <p className="mt-2 text-sm leading-6 text-white/40">
+                            Create, publish and organize courses for future learning paths.
+                        </p>
+                        <p className="mt-5 text-sm font-medium text-[#00E5FF]">View courses →</p>
+                    </Link>
+                    <Link
                         href="/admin/lessons/new"
                         className="group rounded-3xl border border-white/10 bg-[#0b1020] p-7 transition hover:border-[#00E5FF]/30"
                     >
@@ -188,6 +201,26 @@ export default async function AdminPage() {
 
                         <p className="mt-5 text-sm font-medium text-[#C6FF00]">
                             View lessons →
+                        </p>
+                    </Link>
+                    <Link
+                        href="/admin/quizzes"
+                        className="group rounded-3xl border border-white/10 bg-[#0b1020] p-7 transition hover:border-[#A99AFF]/30"
+                    >
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#7A5CFF]/10 text-xl text-[#A99AFF]">
+                            ?
+                        </div>
+
+                        <h3 className="mt-6 text-xl font-semibold">
+                            Manage quizzes
+                        </h3>
+
+                        <p className="mt-2 text-sm leading-6 text-white/40">
+                            Create quizzes, publish questions and review quiz setup.
+                        </p>
+
+                        <p className="mt-5 text-sm font-medium text-[#A99AFF]">
+                            View quizzes →
                         </p>
                     </Link>
                     <Link

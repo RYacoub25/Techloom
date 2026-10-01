@@ -20,12 +20,12 @@ export async function GET(
     let next =
         requestUrl.searchParams.get(
             "next"
-        ) ?? "/programming";
+        ) ?? "/dashboard";
 
 
     // Prevent open redirects.
     if (!next.startsWith("/")) {
-        next = "/programming";
+        next = "/dashboard";
     }
 
 

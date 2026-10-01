@@ -10,12 +10,29 @@ import QuizBuilder from "../quiz-builder";
 export const instant =
     false;
 
+type NewQuizPageProps = {
+    searchParams: Promise<{ course?: string }>;
+};
 
-export default async function NewQuizPage() {
+export default async function NewQuizPage({ searchParams }: NewQuizPageProps) {
 
     const supabase =
         await createClient();
+    const { course: courseSlug } = await searchParams;
 
+    const { data: courses, error: coursesError } = await supabase
+        .from("courses")
+        .select("id, title, slug")
+        .order("display_order", { ascending: true })
+        .order("created_at", { ascending: true });
+
+    if (coursesError) {
+        console.error("Could not load quiz courses:", coursesError);
+        throw new Error("Unable to load courses right now.");
+    }
+
+    const selectedCourse =
+        courses?.find((course) => course.slug === courseSlug) ?? null;
 
     const {
         data: lessons,
@@ -26,8 +43,17 @@ export default async function NewQuizPage() {
       title,
       description,
       unit_number,
-      lesson_number
+      lesson_number,
+      course:courses (
+        id,
+        title,
+        slug
+      )
     `)
+        .eq(
+            "course_id",
+            selectedCourse?.id ?? "00000000-0000-0000-0000-000000000000"
+        )
         .order(
             "unit_number",
             {
@@ -40,6 +66,13 @@ export default async function NewQuizPage() {
                 ascending: true,
             }
         );
+
+    const builderLessons = (lessons ?? []).map((lesson) => ({
+        ...lesson,
+        course: Array.isArray(lesson.course)
+            ? lesson.course[0] ?? null
+            : lesson.course,
+    }));
 
 
     return (
@@ -64,18 +97,34 @@ export default async function NewQuizPage() {
                 </h1>
 
                 <p className="mt-2 text-sm text-white/35">
-                    Configure the quiz and add its questions.
+                    Choose a course first, then configure the quiz and add its questions.
                 </p>
 
             </div>
 
+            <div className="mt-7 flex flex-wrap gap-2">
+                {courses?.map((course) => (
+                    <Link
+                        key={course.id}
+                        href={`/admin/quizzes/new?course=${encodeURIComponent(course.slug)}`}
+                        className={
+                            course.id === selectedCourse?.id
+                                ? "rounded-xl bg-[#7A5CFF]/15 px-4 py-2 text-sm font-medium text-[#A99AFF]"
+                                : "rounded-xl border border-white/10 px-4 py-2 text-sm text-white/50 hover:border-[#7A5CFF]/30 hover:text-white"
+                        }
+                    >
+                        {course.title}
+                    </Link>
+                ))}
+            </div>
 
             <div className="mt-9">
 
                 <QuizBuilder
                     lessons={
-                        lessons ?? []
+                        builderLessons
                     }
+                    courses={courses ?? []}
                 />
 
             </div>

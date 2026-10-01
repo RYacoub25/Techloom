@@ -107,11 +107,11 @@ Source control:
 
 - GitHub
 - repository:
-  `RYacoub25/Hakim-Magdy-Platform`
+  `RYacoub25/Techloom`
 
 Local project path:
 
-`E:\Projects\Techloom\hakim-magdy`
+`E:\Projects\Techloom\techloom`
 
 Recommended runtime:
 

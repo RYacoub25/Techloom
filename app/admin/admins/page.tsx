@@ -27,7 +27,7 @@ export default async function AdminsPage() {
         .maybeSingle();
 
     if (profile?.role !== "admin") {
-        redirect("/programming");
+        redirect("/dashboard");
     }
 
 

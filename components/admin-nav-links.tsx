@@ -23,6 +23,14 @@ export default function AdminNavLinks({
             href: "/admin/lessons",
         },
         {
+            label: "Courses",
+            href: "/admin/courses",
+        },
+        {
+            label: "Quizzes",
+            href: "/admin/quizzes",
+        },
+        {
             label: "Students",
             href: "/admin/students",
         },
@@ -62,7 +70,7 @@ export default function AdminNavLinks({
                     <Link
                         key={link.href}
                         href={link.href}
-                        className={`flex items-center gap-2 rounded-xl px-2.5 py-2.5 text-sm font-medium transition ${active
+                        className={`flex items-center gap-1 whitespace-nowrap rounded-xl px-2 py-2.5 text-xs font-medium transition ${active
                             ? "bg-white/[0.07] text-white"
                             : "text-white/45 hover:bg-white/[0.04] hover:text-white"
                             }`}

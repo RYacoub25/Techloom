@@ -15,8 +15,8 @@ export default function StudentNavLinks() {
             href: "/dashboard",
         },
         {
-            label: "Programming",
-            href: "/programming",
+            label: "Courses",
+            href: "/courses",
         },
         {
             label: "My Profile",
@@ -36,8 +36,10 @@ export default function StudentNavLinks() {
         const active =
             href === "/dashboard"
                 ? pathname === "/dashboard"
-                : href === "/programming"
-                    ? pathname === "/programming" ||
+                : href === "/courses"
+                    ? pathname === "/courses" ||
+                    pathname.startsWith("/courses/") ||
+                    pathname === "/programming" ||
                     pathname.startsWith("/lessons/")
                     : pathname.startsWith(href);
 

@@ -21,6 +21,47 @@ function scoreLabel(score: number | null, max: number) {
 }
 
 export default function StudentActivity({ data }: { data: StudentActivityData }) {
+    const courseGroups = new Map<string, {
+        title: string;
+        lessons: StudentActivityData["lessons"];
+        homeworks: StudentActivityData["homeworks"];
+        quizzes: StudentActivityData["quizzes"];
+    }>();
+
+    for (const lesson of data.lessons) {
+        const key = lesson.course_slug ?? "unassigned";
+        const group = courseGroups.get(key) ?? {
+            title: lesson.course_title ?? "Unassigned course",
+            lessons: [],
+            homeworks: [],
+            quizzes: [],
+        };
+        group.lessons.push(lesson);
+        courseGroups.set(key, group);
+    }
+    for (const item of data.homeworks) {
+        const key = item.course_slug ?? "unassigned";
+        const group = courseGroups.get(key) ?? {
+            title: item.course_title ?? "Unassigned course",
+            lessons: [],
+            homeworks: [],
+            quizzes: [],
+        };
+        group.homeworks.push(item);
+        courseGroups.set(key, group);
+    }
+    for (const item of data.quizzes) {
+        const key = item.course_slug ?? "unassigned";
+        const group = courseGroups.get(key) ?? {
+            title: item.course_title ?? "Unassigned course",
+            lessons: [],
+            homeworks: [],
+            quizzes: [],
+        };
+        group.quizzes.push(item);
+        courseGroups.set(key, group);
+    }
+
     const stats = [
         ["Unlocked lessons", data.summary.unlocked_lessons],
         ["Started lessons", data.summary.started_lessons],
@@ -42,17 +83,24 @@ export default function StudentActivity({ data }: { data: StudentActivityData })
                 ))}
             </section>
 
-            <section id="lessons" className="scroll-mt-24">
+            {[...courseGroups.entries()].map(([courseKey, group]) => (
+                <section key={courseKey} className="space-y-8 rounded-3xl border border-white/10 bg-white/[0.015] p-5 sm:p-7">
+                    <div>
+                        <p className="text-xs font-semibold tracking-[0.18em] text-[#00E5FF]">COURSE</p>
+                        <h2 className="mt-2 text-2xl font-semibold">{group.title}</h2>
+                    </div>
+
+            <section id={`lessons-${courseKey}`} className="scroll-mt-24">
                 <h2 className="text-xl font-semibold">Lesson access & progress</h2>
                 <p className="mt-2 text-sm text-white/40">Current access and recorded watch activity for each lesson.</p>
-                {!data.lessons.length ? <Empty text="No lesson activity available." /> : (
+                {!group.lessons.length ? <Empty text="No lesson activity available." /> : (
                     <div className="mt-4 overflow-x-auto rounded-3xl border border-white/10 bg-[#0b1020]">
                         <table className="w-full min-w-[850px] text-left text-sm">
                             <thead className="border-b border-white/10 text-xs uppercase text-white/40">
                                 <tr>{["Lesson", "Access", "Progress", "Watched", "Homework", "Quizzes"].map(label => <th key={label} scope="col" className="px-5 py-4">{label}</th>)}</tr>
                             </thead>
                             <tbody className="divide-y divide-white/5">
-                                {data.lessons.map(lesson => {
+                                {group.lessons.map(lesson => {
                                     const progress = Math.min(100, Math.max(0, Number(lesson.progress_percent) || 0));
                                     const seconds = Math.max(0, Number(lesson.watched_seconds) || 0);
                                     return (
@@ -86,11 +134,11 @@ export default function StudentActivity({ data }: { data: StudentActivityData })
                 )}
             </section>
 
-            <section id="homework" className="scroll-mt-24">
-                <h2 className="text-xl font-semibold">Homework <span className="text-sm font-normal text-white/40">({data.homeworks.length})</span></h2>
-                {!data.homeworks.length ? <Empty text="No homework submissions yet." /> : (
+            <section id={`homework-${courseKey}`} className="scroll-mt-24">
+                <h2 className="text-xl font-semibold">Homework <span className="text-sm font-normal text-white/40">({group.homeworks.length})</span></h2>
+                {!group.homeworks.length ? <Empty text="No homework submissions yet." /> : (
                     <div className="mt-4 space-y-3">
-                        {data.homeworks.map(item => (
+                        {group.homeworks.map(item => (
                             <article key={item.submission_id} className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-[#0b1020] p-5 sm:flex-row">
                                 <div><h3 className="font-medium">{item.title}</h3><p className="mt-1 text-sm text-white/40">{item.lesson_title}</p><p className="mt-2 text-xs text-white/35">{displayDate(item.submitted_at)}</p></div>
                                 <div className="sm:text-right">
@@ -104,11 +152,11 @@ export default function StudentActivity({ data }: { data: StudentActivityData })
                 )}
             </section>
 
-            <section id="quizzes" className="scroll-mt-24">
-                <h2 className="text-xl font-semibold">Quiz results <span className="text-sm font-normal text-white/40">({data.quizzes.length})</span></h2>
-                {!data.quizzes.length ? <Empty text="No quiz attempts yet." /> : (
+            <section id={`quizzes-${courseKey}`} className="scroll-mt-24">
+                <h2 className="text-xl font-semibold">Quiz results <span className="text-sm font-normal text-white/40">({group.quizzes.length})</span></h2>
+                {!group.quizzes.length ? <Empty text="No quiz attempts yet." /> : (
                     <div className="mt-4 space-y-3">
-                        {data.quizzes.map(item => (
+                        {group.quizzes.map(item => (
                             <article key={item.attempt_id} className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-[#0b1020] p-5 sm:flex-row">
                                 <div><h3 className="font-medium">{item.title}</h3><p className="mt-1 text-sm text-white/40">{item.lesson_title || "General quiz"} · Attempt {item.attempt_number}</p><p className="mt-2 text-xs text-white/35">{displayDate(item.submitted_at)}</p></div>
                                 <div className="sm:text-right">
@@ -122,6 +170,8 @@ export default function StudentActivity({ data }: { data: StudentActivityData })
                     </div>
                 )}
             </section>
+                </section>
+            ))}
         </div>
     );
 }

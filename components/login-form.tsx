@@ -111,9 +111,8 @@ export function LoginForm() {
             </h1>
 
             <p className="mt-8 max-w-lg text-lg leading-8 text-white/55">
-              Continue learning Programming with Eng. Hakim
-              Magdy and keep building your skills lesson by
-              lesson.
+              Explore practical courses, build real skills, and keep
+              creating with Techloom.
             </p>
           </div>
 
@@ -151,7 +150,7 @@ export function LoginForm() {
               </h2>
 
               <p className="mt-3 text-white/50">
-                Continue your Programming journey.
+                Continue your Techloom learning journey.
               </p>
             </div>
 

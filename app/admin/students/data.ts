@@ -16,6 +16,6 @@ export async function requireStudentAdmin() {
         .eq("id", user.id)
         .maybeSingle();
 
-    if (error || profile?.role !== "admin") redirect("/programming");
+    if (error || profile?.role !== "admin") redirect("/dashboard");
     return supabase;
 }

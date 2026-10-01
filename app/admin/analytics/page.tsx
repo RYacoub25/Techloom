@@ -102,6 +102,42 @@ function areLessonOptions(
         );
 }
 
+function normalizeLessonOptions(
+    value: unknown
+): ComponentProps<typeof AnalyticsDashboard>["lessons"] {
+    if (!areLessonOptions(value)) {
+        return [];
+    }
+
+    return value.map((lesson) => {
+        const rawCourse =
+            (lesson as typeof lesson & {
+                courses?: {
+                    title?: unknown;
+                    slug?: unknown;
+                } | null;
+            }).courses;
+
+        return {
+            ...lesson,
+            course_id:
+                typeof lesson.course_id === "string"
+                    ? lesson.course_id
+                    : null,
+            course_title:
+                rawCourse &&
+                typeof rawCourse.title === "string"
+                    ? rawCourse.title
+                    : null,
+            course_slug:
+                rawCourse &&
+                typeof rawCourse.slug === "string"
+                    ? rawCourse.slug
+                    : null,
+        };
+    });
+}
+
 
 export default async function AnalyticsPage() {
     const supabase =
@@ -125,7 +161,12 @@ export default async function AnalyticsPage() {
         description,
         lesson_number,
         unit_number,
-        unit_title
+        unit_title,
+        course_id,
+        courses (
+          title,
+          slug
+        )
       `)
             .eq(
                 "is_published",
@@ -174,6 +215,13 @@ export default async function AnalyticsPage() {
             lessonsResponse.data
         );
 
+    const normalizedLessons =
+        lessonsResponse.error
+            ? []
+            : normalizeLessonOptions(
+                lessonsResponse.data
+            );
+
     const validationErrors = [
         invalidOverview
             ? "Overview analytics returned an unexpected response."
@@ -219,11 +267,7 @@ export default async function AnalyticsPage() {
                 normalizedOverview
             }
             lessons={
-                areLessonOptions(
-                    lessonsResponse.data
-                )
-                    ? lessonsResponse.data
-                    : []
+                normalizedLessons
             }
             initialError={
                 queryErrors.length > 0 ||

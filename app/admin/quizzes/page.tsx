@@ -5,9 +5,26 @@ import { createClient } from "@/lib/supabase/server";
 
 export const instant = false;
 
+type AdminQuizzesPageProps = {
+    searchParams: Promise<{ course?: string }>;
+};
 
-export default async function AdminQuizzesPage() {
+export default async function AdminQuizzesPage({
+    searchParams,
+}: AdminQuizzesPageProps) {
     const supabase = await createClient();
+    const { course: courseSlug } = await searchParams;
+
+    const { data: courses, error: coursesError } = await supabase
+        .from("courses")
+        .select("id, title, slug")
+        .order("display_order", { ascending: true })
+        .order("created_at", { ascending: true });
+
+    if (coursesError) {
+        console.error("Failed to load quiz courses:", coursesError);
+        throw new Error("Unable to load quiz courses right now.");
+    }
 
 
     const {
@@ -19,6 +36,7 @@ export default async function AdminQuizzesPage() {
       id,
       title,
       description,
+      lesson_id,
       unit_number,
       time_limit_minutes,
       max_attempts,
@@ -56,16 +74,62 @@ export default async function AdminQuizzesPage() {
 
     const quizList = quizzes;
 
+    const lessonIds = quizList
+        .map((quiz) => quiz.lesson_id)
+        .filter((lessonId): lessonId is string => Boolean(lessonId));
+    const { data: quizLessons, error: quizLessonsError } = await supabase
+        .from("lessons")
+        .select(`
+            id,
+            title,
+            course:courses (
+                title,
+                slug
+            )
+        `)
+        .in(
+            "id",
+            lessonIds.length > 0
+                ? lessonIds
+                : ["00000000-0000-0000-0000-000000000000"]
+        );
+
+    if (quizLessonsError) {
+        console.error("Failed to load quiz lesson context:", quizLessonsError);
+        throw new Error("Unable to load quiz lesson context right now.");
+    }
+
+    const lessonContext = new Map(
+        (quizLessons ?? []).map((lesson) => [
+            lesson.id,
+            {
+                title: lesson.title,
+                courseTitle: lesson.course[0]?.title ?? null,
+                courseSlug: lesson.course[0]?.slug ?? null,
+            },
+        ])
+    );
+
+    const selectedCourse =
+        courses?.find((course) => course.slug === courseSlug) ?? null;
+    const visibleQuizList = selectedCourse
+        ? quizList.filter(
+              (quiz) =>
+                  lessonContext.get(quiz.lesson_id ?? "")?.courseSlug ===
+                  selectedCourse.slug
+          )
+        : quizList;
+
 
     const publishedCount =
-        quizList.filter(
+        visibleQuizList.filter(
             (quiz) =>
                 quiz.is_published
         ).length;
 
 
     const draftCount =
-        quizList.length -
+        visibleQuizList.length -
         publishedCount;
 
 
@@ -99,12 +163,42 @@ export default async function AdminQuizzesPage() {
 
 
                 <Link
-                    href="/admin/quizzes/new"
+                    href={
+                        selectedCourse
+                            ? `/admin/quizzes/new?course=${encodeURIComponent(selectedCourse.slug)}`
+                            : "/admin/quizzes/new"
+                    }
                     className="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] px-5 text-sm font-semibold text-[#050914]"
                 >
                     + New Quiz
                 </Link>
 
+            </div>
+
+            <div className="mt-7 flex flex-wrap gap-2">
+                <Link
+                    href="/admin/quizzes"
+                    className={
+                        !selectedCourse
+                            ? "rounded-xl bg-[#7A5CFF]/15 px-4 py-2 text-sm font-medium text-[#A99AFF]"
+                            : "rounded-xl border border-white/10 px-4 py-2 text-sm text-white/50 hover:border-[#7A5CFF]/30 hover:text-white"
+                    }
+                >
+                    All courses
+                </Link>
+                {courses?.map((course) => (
+                    <Link
+                        key={course.id}
+                        href={`/admin/quizzes?course=${encodeURIComponent(course.slug)}`}
+                        className={
+                            selectedCourse?.id === course.id
+                                ? "rounded-xl bg-[#7A5CFF]/15 px-4 py-2 text-sm font-medium text-[#A99AFF]"
+                                : "rounded-xl border border-white/10 px-4 py-2 text-sm text-white/50 hover:border-[#7A5CFF]/30 hover:text-white"
+                        }
+                    >
+                        {course.title}
+                    </Link>
+                ))}
             </div>
 
 
@@ -121,7 +215,7 @@ export default async function AdminQuizzesPage() {
                     </p>
 
                     <p className="mt-2 text-3xl font-semibold">
-                        {quizList.length}
+                        {visibleQuizList.length}
                     </p>
 
                 </div>
@@ -161,7 +255,7 @@ export default async function AdminQuizzesPage() {
 
             <div className="mt-8 space-y-4">
 
-                {quizList.map(
+                {visibleQuizList.map(
                     (quiz) => (
 
                         <Link
@@ -196,6 +290,13 @@ export default async function AdminQuizzesPage() {
                                             </span>
                                         )}
 
+                                        {quiz.lesson_id &&
+                                            lessonContext.get(quiz.lesson_id)?.courseTitle && (
+                                                <span className="rounded-full border border-[#00E5FF]/15 bg-[#00E5FF]/5 px-3 py-1 text-[10px] font-medium text-[#67EDFF]">
+                                                    {lessonContext.get(quiz.lesson_id)?.courseTitle}
+                                                </span>
+                                            )}
+
                                     </div>
 
 
@@ -204,6 +305,13 @@ export default async function AdminQuizzesPage() {
                                     <h2 className="mt-4 text-lg font-semibold transition group-hover:text-[#A99AFF] sm:text-xl">
                                         {quiz.title}
                                     </h2>
+
+                                    {quiz.lesson_id &&
+                                        lessonContext.get(quiz.lesson_id)?.title && (
+                                            <p className="mt-2 text-xs text-white/35">
+                                                Lesson: {lessonContext.get(quiz.lesson_id)?.title}
+                                            </p>
+                                        )}
 
 
                                     {quiz.description && (
@@ -304,7 +412,11 @@ export default async function AdminQuizzesPage() {
 
 
                         <Link
-                            href="/admin/quizzes/new"
+                            href={
+                                selectedCourse
+                                    ? `/admin/quizzes/new?course=${encodeURIComponent(selectedCourse.slug)}`
+                                    : "/admin/quizzes/new"
+                            }
                             className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] px-5 text-sm font-semibold text-[#050914]"
                         >
                             + Create First Quiz

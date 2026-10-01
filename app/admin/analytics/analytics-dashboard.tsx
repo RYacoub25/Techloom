@@ -46,6 +46,9 @@ type LessonOption = {
     lesson_number: number | null;
     unit_number: number | null;
     unit_title: string | null;
+    course_id?: string | null;
+    course_title?: string | null;
+    course_slug?: string | null;
 };
 
 function isTab(
@@ -172,6 +175,55 @@ export default function AnalyticsDashboard({
         }
     );
 
+    const courseOptions =
+        useMemo(
+            () =>
+                Array.from(
+                    new Map(
+                        lessons
+                            .filter(
+                                (lesson) =>
+                                    lesson.course_id &&
+                                    lesson.course_title
+                            )
+                            .map(
+                                (lesson) => [
+                                    lesson.course_id,
+                                    {
+                                        id: lesson.course_id as string,
+                                        title: lesson.course_title as string,
+                                    },
+                                ]
+                            )
+                    ).values()
+                ).sort(
+                    (a, b) =>
+                        a.title.localeCompare(b.title)
+                ),
+            [lessons]
+        );
+
+    const requestedCourse =
+        searchParams.get("course");
+
+    const selectedCourseId =
+        requestedCourse &&
+        courseOptions.some(
+            (course) =>
+                course.id === requestedCourse
+        )
+            ? requestedCourse
+            : "all";
+
+    const filteredLessons =
+        selectedCourseId === "all"
+            ? lessons
+            : lessons.filter(
+                (lesson) =>
+                    lesson.course_id ===
+                    selectedCourseId
+            );
+
 
     const [
         lessonData,
@@ -290,6 +342,48 @@ export default function AnalyticsDashboard({
             selectedLessonId,
         ]
     );
+
+    const updateCourseFilter =
+        useCallback(
+            (courseId: string) => {
+                const nextLesson =
+                    courseId === "all"
+                        ? lessons[0]?.id ?? ""
+                        : lessons.find(
+                            (lesson) =>
+                                lesson.course_id ===
+                                courseId
+                        )?.id ?? "";
+
+                setSelectedLessonId(nextLesson);
+                setLessonData(null);
+
+                const params =
+                    new URLSearchParams(
+                        searchParams.toString()
+                    );
+
+                params.set("tab", "lessons");
+
+                if (courseId === "all") {
+                    params.delete("course");
+                } else {
+                    params.set("course", courseId);
+                }
+
+                if (nextLesson) {
+                    params.set("lesson", nextLesson);
+                } else {
+                    params.delete("lesson");
+                }
+
+                router.replace(
+                    `/admin/analytics?${params.toString()}`,
+                    { scroll: false }
+                );
+            },
+            [lessons, router, searchParams]
+        );
 
     const updatePaymentUrl =
         useCallback(
@@ -688,7 +782,7 @@ export default function AnalyticsDashboard({
                         >
                             <LessonAnalytics
                                 lessons={
-                                    lessons
+                                    filteredLessons
                                 }
                                 selectedLessonId={
                                     selectedLessonId
@@ -709,6 +803,15 @@ export default function AnalyticsDashboard({
                                 }
                                 onLessonChange={
                                     loadLessonAnalytics
+                                }
+                                courseOptions={
+                                    courseOptions
+                                }
+                                selectedCourseId={
+                                    selectedCourseId
+                                }
+                                onCourseChange={
+                                    updateCourseFilter
                                 }
                             />
                         </div>

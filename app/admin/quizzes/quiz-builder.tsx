@@ -20,6 +20,17 @@ type Lesson = {
     description: string | null;
     unit_number: number | null;
     lesson_number: number | null;
+    course: {
+        id: string;
+        title: string;
+        slug: string;
+    } | null;
+};
+
+type Course = {
+    id: string;
+    title: string;
+    slug: string;
 };
 
 
@@ -56,6 +67,7 @@ type QuizQuestion = {
 
 type InitialQuiz = {
     id: string;
+    course_id: string | null;
 
     lesson_id:
     | string
@@ -165,9 +177,11 @@ function createQuestion(
 
 
 export default function QuizBuilder({
+    courses,
     lessons,
     initialQuiz,
 }: {
+    courses: Course[];
     lessons: Lesson[];
 
     initialQuiz?: InitialQuiz;
@@ -218,6 +232,14 @@ export default function QuizBuilder({
         setLessonId,
     ] = useState(
         initialQuiz?.lesson_id ??
+        ""
+    );
+
+    const [
+        courseId,
+        setCourseId,
+    ] = useState(
+        initialQuiz?.course_id ??
         ""
     );
 
@@ -556,6 +578,11 @@ export default function QuizBuilder({
 
         setError(null);
 
+        if (!courseId) {
+            setError("Choose the course this quiz belongs to.");
+            return;
+        }
+
 
         if (
             title.trim() ===
@@ -848,6 +875,18 @@ export default function QuizBuilder({
         const savedId =
             data;
 
+        const { error: courseError } = await supabase
+            .from("quizzes")
+            .update({ course_id: courseId })
+            .eq("id", savedId);
+
+        if (courseError) {
+            console.error("Could not assign quiz course:", courseError);
+            setError("The quiz was saved, but its course could not be assigned.");
+            setSaving(false);
+            return;
+        }
+
 
         setQuizId(
             savedId
@@ -889,6 +928,28 @@ export default function QuizBuilder({
 
 
                 <div className="mt-7 grid gap-5 sm:grid-cols-2">
+
+                    <label>
+                        <span className="text-xs text-white/45">
+                            Course
+                        </span>
+
+                        <select
+                            value={courseId}
+                            onChange={(event) => {
+                                setCourseId(event.target.value);
+                                setLessonId("");
+                            }}
+                            className="mt-2 w-full rounded-xl border border-white/10 bg-[#050914] px-4 py-3 text-sm outline-none"
+                        >
+                            <option value="">Choose a course</option>
+                            {courses.map((course) => (
+                                <option key={course.id} value={course.id}>
+                                    {course.title}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
 
                     <label className="sm:col-span-2">
 
@@ -961,7 +1022,13 @@ export default function QuizBuilder({
                                 No specific lesson
                             </option>
 
-                            {lessons.map(
+                            {lessons
+                                .filter((lesson) =>
+                                    !courseId ||
+                                    lesson.course?.slug ===
+                                    courses.find((course) => course.id === courseId)?.slug
+                                )
+                                .map(
                                 (lesson) => (
 
                                     <option
@@ -972,6 +1039,9 @@ export default function QuizBuilder({
                                             lesson.id
                                         }
                                     >
+                                        {lesson.course
+                                            ? `${lesson.course.title} · `
+                                            : ""}
                                         {lesson.title}
                                         {lesson.description
                                             ? ` — ${lesson.description}`

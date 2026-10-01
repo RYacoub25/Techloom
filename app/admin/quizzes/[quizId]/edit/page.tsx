@@ -34,6 +34,8 @@ export default async function EditQuizPage({
     const [
         quizResult,
         lessonsResult,
+        coursesResult,
+        quizCourseResult,
     ] = await Promise.all([
 
         supabase.rpc(
@@ -51,7 +53,12 @@ export default async function EditQuizPage({
         title,
         description,
         unit_number,
-        lesson_number
+        lesson_number,
+        course:courses (
+          id,
+          title,
+          slug
+        )
       `)
             .order(
                 "unit_number",
@@ -66,6 +73,17 @@ export default async function EditQuizPage({
                 }
             ),
 
+        supabase
+            .from("courses")
+            .select("id, title, slug")
+            .order("display_order", { ascending: true })
+            .order("created_at", { ascending: true }),
+
+        supabase
+            .from("quizzes")
+            .select("course_id, lesson_id")
+            .eq("id", quizId)
+            .single(),
     ]);
 
 
@@ -75,6 +93,22 @@ export default async function EditQuizPage({
     ) {
         notFound();
     }
+
+    const builderLessons = (lessonsResult.data ?? []).map((lesson) => ({
+        ...lesson,
+        course: Array.isArray(lesson.course)
+            ? lesson.course[0] ?? null
+            : lesson.course,
+    }));
+    const initialQuiz = {
+        ...quizResult.data,
+        course_id:
+            quizCourseResult.data?.course_id ??
+            builderLessons.find(
+                (lesson) => lesson.id === quizCourseResult.data?.lesson_id
+            )?.course?.id ??
+            null,
+    };
 
 
     return (
@@ -105,11 +139,11 @@ export default async function EditQuizPage({
 
                 <QuizBuilder
                     lessons={
-                        lessonsResult.data ??
-                        []
+                        builderLessons
                     }
+                    courses={coursesResult.data ?? []}
                     initialQuiz={
-                        quizResult.data
+                        initialQuiz
                     }
                 />
 

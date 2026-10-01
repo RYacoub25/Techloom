@@ -32,6 +32,14 @@ export default function AdminHeader({
             href: "/admin/lessons",
         },
         {
+            label: "Courses",
+            href: "/admin/courses",
+        },
+        {
+            label: "Quizzes",
+            href: "/admin/quizzes",
+        },
+        {
             label: "Students",
             href: "/admin/students",
         },

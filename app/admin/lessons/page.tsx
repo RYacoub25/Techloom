@@ -4,14 +4,31 @@ import { LessonActions } from "./lesson-actions";
 
 export const instant = false;
 
-export default async function AdminLessonsPage() {
-    const supabase = await createClient();
+type AdminLessonsPageProps = {
+    searchParams: Promise<{ course?: string }>;
+};
 
-    const { data: course } = await supabase
+export default async function AdminLessonsPage({
+    searchParams,
+}: AdminLessonsPageProps) {
+    const supabase = await createClient();
+    const { course: courseSlug } = await searchParams;
+
+    const { data: courses, error: coursesError } = await supabase
         .from("courses")
-        .select("id")
-        .eq("slug", "programming-baccalaureate")
-        .single();
+        .select("id, title, slug")
+        .order("display_order", { ascending: true })
+        .order("created_at", { ascending: true });
+
+    if (coursesError) {
+        console.error("Could not load lesson courses:", coursesError);
+        throw new Error("Unable to load courses right now.");
+    }
+
+    const course =
+        courses?.find((item) => item.slug === courseSlug) ??
+        courses?.find((item) => item.slug === "programming-baccalaureate") ??
+        courses?.[0];
 
     const { data: lessons } = course
         ? await supabase
@@ -47,16 +64,32 @@ export default async function AdminLessonsPage() {
                     </h1>
 
                     <p className="mt-3 text-white/40">
-                        Programming • البكالوريا المصرية
+                        {course.title}
                     </p>
                 </div>
 
                 <Link
-                    href="/admin/lessons/new"
+                    href={`/admin/lessons/new?course=${encodeURIComponent(course.slug)}`}
                     className="flex h-12 items-center justify-center rounded-xl bg-gradient-to-r from-[#C6FF00] via-[#00E5FF] to-[#7A5CFF] px-6 font-semibold text-[#050914]"
                 >
                     + New Lesson
                 </Link>
+            </div>
+
+            <div className="mt-8 flex flex-wrap gap-2">
+                {courses?.map((item) => (
+                    <Link
+                        key={item.id}
+                        href={`/admin/lessons?course=${encodeURIComponent(item.slug)}`}
+                        className={
+                            item.id === course?.id
+                                ? "rounded-xl bg-[#00E5FF]/15 px-4 py-2 text-sm font-medium text-[#00E5FF]"
+                                : "rounded-xl border border-white/10 px-4 py-2 text-sm text-white/50 hover:border-[#00E5FF]/30 hover:text-white"
+                        }
+                    >
+                        {item.title}
+                    </Link>
+                ))}
             </div>
 
             <div className="mt-10 space-y-4">
@@ -131,7 +164,7 @@ export default async function AdminLessonsPage() {
                         </p>
 
                         <p className="mt-2 text-sm text-white/40">
-                            Create your first Programming lesson.
+                            Create the first lesson for this course.
                         </p>
                     </div>
                 )}

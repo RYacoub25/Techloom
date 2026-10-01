@@ -5,6 +5,7 @@ type LessonOption = {
     lesson_number: number | null;
     unit_number: number | null;
     unit_title: string | null;
+    course_title?: string | null;
 };
 
 
@@ -94,6 +95,9 @@ export default function LessonAnalytics({
     error,
     onLessonChange,
     onRetry,
+    courseOptions,
+    selectedCourseId,
+    onCourseChange,
 }: {
     lessons: LessonOption[];
 
@@ -111,6 +115,17 @@ export default function LessonAnalytics({
 
     onRetry:
     () =>
+        void;
+
+    courseOptions: {
+        id: string;
+        title: string;
+    }[];
+
+    selectedCourseId: string;
+
+    onCourseChange:
+    (courseId: string) =>
         void;
 }) {
 
@@ -136,7 +151,29 @@ export default function LessonAnalytics({
 
 
                 {lessons.length > 0 && (
-                    <label className="w-full lg:w-[420px]">
+                    <div className="flex w-full flex-col gap-3 lg:w-[520px] lg:flex-row">
+                    {courseOptions.length > 0 && (
+                    <label className="w-full lg:w-[190px]">
+                    <span className="mb-2 block text-xs text-white/35">
+                        Course
+                    </span>
+                    <select
+                        value={selectedCourseId}
+                        onChange={(event) =>
+                            onCourseChange(event.target.value)
+                        }
+                        className="min-h-12 w-full rounded-xl border border-white/10 bg-[#0b1020] px-4 text-sm text-white outline-none focus:border-[#7A5CFF]/40"
+                    >
+                        <option value="all">All courses</option>
+                        {courseOptions.map((course) => (
+                            <option key={course.id} value={course.id}>
+                                {course.title}
+                            </option>
+                        ))}
+                    </select>
+                    </label>
+                    )}
+                    <label className="w-full lg:flex-1">
 
                     <span className="mb-2 block text-xs text-white/35">
                         Select lesson
@@ -168,6 +205,9 @@ export default function LessonAnalytics({
                                         lesson.id
                                     }
                                 >
+                                    {lesson.course_title
+                                        ? `${lesson.course_title} — `
+                                        : ""}
                                     {lesson.unit_number !=
                                         null
                                         ? `Unit ${lesson.unit_number} — `
@@ -181,6 +221,7 @@ export default function LessonAnalytics({
                     </select>
 
                     </label>
+                    </div>
                 )}
 
             </div>

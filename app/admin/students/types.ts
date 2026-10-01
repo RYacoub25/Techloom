@@ -4,6 +4,8 @@ type StudentLesson = {
     description: string | null;
     unit_number: number | null;
     lesson_number: number | null;
+    course_title?: string | null;
+    course_slug?: string | null;
 
     is_free: boolean;
     has_access: boolean;
@@ -27,6 +29,8 @@ type HomeworkHistory = {
 
     lesson_id: string;
     lesson_title: string;
+    course_title?: string | null;
+    course_slug?: string | null;
 
     status: string;
 
@@ -45,6 +49,8 @@ type QuizHistory = {
 
     lesson_id: string | null;
     lesson_title: string | null;
+    course_title?: string | null;
+    course_slug?: string | null;
 
     attempt_number: number;
 
@@ -94,5 +100,4 @@ export type StudentActivityData = {
 
     quizzes: QuizHistory[];
 };
-
 
